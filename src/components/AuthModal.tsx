@@ -5,12 +5,14 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (session: AuthSession) => void;
+  promptMessage?: string | null;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  promptMessage,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
@@ -153,6 +155,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
+
+        {/* Contextual Sign-in Prompt */}
+        {promptMessage && (
+          <div className="rounded-xl bg-light-primary-fixed/40 dark:bg-dark-primary-container/25 border border-light-primary/30 px-3.5 py-2.5 text-xs font-medium text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
+            <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary shrink-0">
+              lock_open
+            </span>
+            <span>{promptMessage}</span>
+          </div>
+        )}
 
         {/* Mode Tabs */}
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container">

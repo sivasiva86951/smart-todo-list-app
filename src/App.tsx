@@ -73,6 +73,7 @@ export function App() {
     useState<PushSubscription | null>(null);
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authPromptMessage, setAuthPromptMessage] = useState<string | null>(null);
   const [userId, setUserId] = useState<string>(() => {
     const s = loadSession();
     return s ? s.email : getOrCreateUserId();
@@ -111,7 +112,7 @@ export function App() {
   );
 
   // Modals & Toast
-  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [isTaskModalOpen, setIsTaskModalOpenRaw] = useState(false);
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -278,9 +279,32 @@ export function App() {
     }
   };
 
+  const requireAuth = useCallback(
+    (action?: string): boolean => {
+      if (session) return true;
+      setAuthPromptMessage(
+        action
+          ? `Please sign in to ${action} and sync across your devices.`
+          : 'Please sign in to create, edit, or delete tasks.'
+      );
+      setIsAuthModalOpen(true);
+      return false;
+    },
+    [session]
+  );
+
+  const setIsTaskModalOpen = useCallback(
+    (open: boolean) => {
+      if (open && !requireAuth('create or edit tasks')) return;
+      setIsTaskModalOpenRaw(open);
+    },
+    [requireAuth]
+  );
+
   const handleSaveTask = (
     data: Omit<Todo, 'id' | 'createdAt' | 'completed'>
   ) => {
+    if (!requireAuth(editingTodo ? 'update tasks' : 'create tasks')) return;
     if (editingTodo) {
       handleUpdateTodos((prev) =>
         prev.map((t) => (t.id === editingTodo.id ? { ...t, ...data } : t))
@@ -312,6 +336,7 @@ export function App() {
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickTitle.trim()) return;
+    if (!requireAuth('add tasks')) return;
     const parsed = parseTaskPrompt(quickTitle, settings);
     const id =
       typeof crypto !== 'undefined' && crypto.randomUUID
@@ -360,6 +385,7 @@ export function App() {
   };
 
   const handleToggleTodo = (id: string) => {
+    if (!requireAuth('update task status')) return;
     handleUpdateTodos((prev) =>
       prev.map((t) => {
         if (t.id !== id) return t;
@@ -375,6 +401,7 @@ export function App() {
   };
 
   const handleChangeTaskCategory = (id: string, nextCategory: Category) => {
+    if (!requireAuth('change task category')) return;
     handleUpdateTodos((prev) =>
       prev.map((t) => (t.id === id ? { ...t, category: nextCategory } : t))
     );
@@ -382,28 +409,34 @@ export function App() {
   };
 
   const handleDeleteTodo = (id: string) => {
+    if (!requireAuth('delete tasks')) return;
     handleUpdateTodos((prev) => prev.filter((t) => t.id !== id));
     if (selectedTaskId === id) setSelectedTaskId(null);
     showToast('Task deleted');
   };
 
-  const handleAddCategory = useCallback((name: string) => {
-    const clean = name.trim();
-    if (!clean) return;
-    setCategories((prev) => {
-      if (prev.some((c) => c.toLowerCase() === clean.toLowerCase())) {
-        showToast(`"${clean}" already exists`);
-        return prev;
-      }
-      const next = [...prev, clean];
-      saveCategories(next);
-      showToast(`Added category "${clean}"`);
-      return next;
-    });
-  }, []);
+  const handleAddCategory = useCallback(
+    (name: string) => {
+      if (!requireAuth('add categories')) return;
+      const clean = name.trim();
+      if (!clean) return;
+      setCategories((prev) => {
+        if (prev.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+          showToast(`"${clean}" already exists`);
+          return prev;
+        }
+        const next = [...prev, clean];
+        saveCategories(next);
+        showToast(`Added category "${clean}"`);
+        return next;
+      });
+    },
+    [requireAuth]
+  );
 
   const handleDeleteCategory = useCallback(
     (name: string) => {
+      if (!requireAuth('delete categories')) return;
       setCategories((prev) => {
         if (prev.length <= 1) return prev;
         const next = prev.filter((c) => c !== name);
@@ -413,7 +446,7 @@ export function App() {
       if (selectedCategory === name) setSelectedCategory('All');
       showToast(`Removed category "${name}"`);
     },
-    [selectedCategory]
+    [selectedCategory, requireAuth]
   );
 
   const speakSmarty = useCallback(
@@ -541,6 +574,24 @@ export function App() {
         setSmartyPendingPrompt(null);
       }
 
+      if (
+        (action.type === 'create_task' ||
+          action.type === 'update_task' ||
+          action.type === 'complete_task' ||
+          action.type === 'delete_task' ||
+          action.type === 'add_category') &&
+        !requireAuth('manage tasks with Smarty')
+      ) {
+        const authReply =
+          'Please sign in first so I can save and sync your tasks across your devices.';
+        setSmartyMessages((prev) => [
+          ...prev,
+          { id: `s_${Date.now() + 1}`, sender: 'smarty', text: authReply },
+        ]);
+        speakSmarty(authReply);
+        return;
+      }
+
       if (action.type === 'create_task') {
         const id =
           typeof crypto !== 'undefined' && crypto.randomUUID
@@ -596,6 +647,7 @@ export function App() {
       todayISO,
       speakSmarty,
       handleAddCategory,
+      requireAuth,
     ]
   );
 
@@ -2139,8 +2191,13 @@ export function App() {
 
       <AuthModal
         isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
+        promptMessage={authPromptMessage}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setAuthPromptMessage(null);
+        }}
         onSuccess={async (nextSession) => {
+          setAuthPromptMessage(null);
           saveSession(nextSession);
           setSession(nextSession);
           setUserId(nextSession.email);
