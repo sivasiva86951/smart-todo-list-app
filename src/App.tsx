@@ -119,6 +119,7 @@ export function App() {
   const [smartyPendingPrompt, setSmartyPendingPrompt] = useState<string | null>(
     null
   );
+  const [smartyLastTaskId, setSmartyLastTaskId] = useState<string | null>(null);
   const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
   const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
   const [isListeningCommand, setIsListeningCommand] = useState(false);
@@ -404,6 +405,7 @@ export function App() {
         categories,
         settings,
         pendingPrompt: smartyPendingPrompt,
+        lastTaskId: smartyLastTaskId,
       });
 
       if (action.type === 'ask_category') {
@@ -425,6 +427,14 @@ export function App() {
         };
         handleUpdateTodos((prev) => [newTodo, ...prev]);
         setSelectedTaskId(id);
+        setSmartyLastTaskId(id);
+      } else if (action.type === 'update_task') {
+        handleUpdateTodos((prev) =>
+          prev.map((t) =>
+            t.id === action.todoId ? { ...t, ...action.patch } : t
+          )
+        );
+        setSmartyLastTaskId(action.todoId);
       } else if (action.type === 'complete_task') {
         handleToggleTodo(action.todoId);
       } else if (action.type === 'delete_task') {
@@ -454,6 +464,7 @@ export function App() {
       categories,
       settings,
       smartyPendingPrompt,
+      smartyLastTaskId,
       speakSmarty,
       handleAddCategory,
     ]
