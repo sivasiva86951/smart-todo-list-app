@@ -1,0 +1,120 @@
+import { ReminderSettings, Todo, TriggeredReminder } from '../types/todo';
+import { getTodayISO, getTomorrowISO } from './dateUtils';
+
+const TODOS_KEY = 'remindly_todos_v1';
+const SETTINGS_KEY = 'remindly_settings_v1';
+const TRIGGERED_KEY = 'remindly_triggered_v1';
+const THEME_KEY = 'remindly_theme_v1';
+
+export const DEFAULT_SETTINGS: ReminderSettings = {
+  browserNotificationsEnabled: false,
+  soundEnabled: true,
+  previousDayTime: '18:00',
+  sameDayMorningTime: '08:30',
+};
+
+function getInitialSampleTodos(): Todo[] {
+  const today = getTodayISO();
+  const tomorrow = getTomorrowISO();
+  const nowIso = new Date().toISOString();
+
+  return [
+    {
+      id: 'sample-1',
+      title: 'Review project roadmap & sprint goals',
+      notes: 'Prepare key milestones before the morning standup.',
+      dueDate: today,
+      dueTime: '10:30',
+      priority: 'high',
+      category: 'Work',
+      reminderTiming: 'same_day_before_9am',
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'sample-2',
+      title: 'Submit monthly expense report',
+      notes: 'Attach all travel and software receipts.',
+      dueDate: tomorrow,
+      dueTime: '15:00',
+      priority: 'medium',
+      category: 'Work',
+      reminderTiming: 'both',
+      completed: false,
+      createdAt: nowIso,
+    },
+    {
+      id: 'sample-3',
+      title: 'Evening 30-min run & stretch',
+      dueDate: today,
+      dueTime: '18:30',
+      priority: 'low',
+      category: 'Health',
+      reminderTiming: 'previous_day',
+      completed: false,
+      createdAt: nowIso,
+    },
+  ];
+}
+
+export function loadTodos(): Todo[] {
+  try {
+    const raw = localStorage.getItem(TODOS_KEY);
+    if (!raw) {
+      const samples = getInitialSampleTodos();
+      saveTodos(samples);
+      return samples;
+    }
+    return JSON.parse(raw) as Todo[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTodos(todos: Todo[]): void {
+  localStorage.setItem(TODOS_KEY, JSON.stringify(todos));
+}
+
+export function loadSettings(): ReminderSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function saveSettings(settings: ReminderSettings): void {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+export function loadTriggeredReminders(): TriggeredReminder[] {
+  try {
+    const raw = localStorage.getItem(TRIGGERED_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as TriggeredReminder[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTriggeredReminders(items: TriggeredReminder[]): void {
+  localStorage.setItem(TRIGGERED_KEY, JSON.stringify(items));
+}
+
+export function loadTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+export function saveTheme(theme: 'light' | 'dark'): void {
+  localStorage.setItem(THEME_KEY, theme);
+}
