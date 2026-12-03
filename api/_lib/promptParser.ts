@@ -82,6 +82,8 @@ export function parseServerTaskPrompt(
       sameDayTime: '08:30',
       oneHourBefore: Boolean(dueTime),
       halfHourBefore: Boolean(dueTime),
+      tenMinBefore: Boolean(dueTime),
+      fiveMinBefore: Boolean(dueTime),
     },
     completed: false,
   };

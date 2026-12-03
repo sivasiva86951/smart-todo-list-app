@@ -49,6 +49,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     sameDayTime: settings.sameDayMorningTime,
     oneHourBefore: false,
     halfHourBefore: false,
+    tenMinBefore: true,
+    fiveMinBefore: true,
     exactEnabled: false,
     exactDate: getTodayISO(),
     exactTime: '09:00',
@@ -96,6 +98,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         previousDayTime: settings.previousDayTime,
         sameDayEnabled: true,
         sameDayTime: settings.sameDayMorningTime,
+        oneHourBefore: false,
+        halfHourBefore: false,
+        tenMinBefore: true,
+        fiveMinBefore: true,
         exactEnabled: false,
         exactDate: getTodayISO(),
         exactTime: '09:00',
@@ -157,6 +163,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       customReminder.sameDayEnabled ||
       customReminder.oneHourBefore ||
       customReminder.halfHourBefore ||
+      customReminder.tenMinBefore ||
+      customReminder.fiveMinBefore ||
       customReminder.exactEnabled;
 
     onSave({
@@ -410,6 +418,36 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       className="h-4 w-4 rounded text-light-primary"
                     />
                     30 min before due time
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(customReminder.tenMinBefore)}
+                      onChange={(e) => {
+                        setReminderTiming('custom');
+                        setCustomReminder((prev) => ({
+                          ...prev,
+                          tenMinBefore: e.target.checked,
+                        }));
+                      }}
+                      className="h-4 w-4 rounded text-light-primary"
+                    />
+                    10 min before
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(customReminder.fiveMinBefore)}
+                      onChange={(e) => {
+                        setReminderTiming('custom');
+                        setCustomReminder((prev) => ({
+                          ...prev,
+                          fiveMinBefore: e.target.checked,
+                        }));
+                      }}
+                      className="h-4 w-4 rounded text-light-primary"
+                    />
+                    5 min before
                   </label>
                 </div>
 

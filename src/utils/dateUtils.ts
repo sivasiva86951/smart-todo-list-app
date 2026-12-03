@@ -119,6 +119,28 @@ export function getReminderSlotsForTodo(
       });
     }
 
+    if (custom.tenMinBefore && todo.dueTime) {
+      const due = parseLocalDateTime(effectiveDate, todo.dueTime);
+      const triggerAt = new Date(due.getTime() - 10 * 60 * 1000);
+      slots.push({
+        key: `${todo.id}_10m_${effectiveDate}_${todo.dueTime}`,
+        kind: 'custom_exact',
+        triggerAt,
+        label: `10 min before · ${formatOffsetDate(triggerAt)}`,
+      });
+    }
+
+    if (custom.fiveMinBefore && todo.dueTime) {
+      const due = parseLocalDateTime(effectiveDate, todo.dueTime);
+      const triggerAt = new Date(due.getTime() - 5 * 60 * 1000);
+      slots.push({
+        key: `${todo.id}_5m_${effectiveDate}_${todo.dueTime}`,
+        kind: 'custom_exact',
+        triggerAt,
+        label: `5 min before · ${formatOffsetDate(triggerAt)}`,
+      });
+    }
+
     if (custom.previousDayEnabled) {
       const prevDate = new Date(y, m - 1, d - 1);
       const prevISO = toLocalISODate(prevDate);

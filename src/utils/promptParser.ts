@@ -147,6 +147,8 @@ export function parseTaskPrompt(
     sameDayTime: settings.sameDayMorningTime,
     oneHourBefore: Boolean(dueTime),
     halfHourBefore: Boolean(dueTime),
+    tenMinBefore: Boolean(dueTime),
+    fiveMinBefore: Boolean(dueTime),
   };
 
   return {

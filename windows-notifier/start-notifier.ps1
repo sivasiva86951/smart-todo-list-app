@@ -84,6 +84,22 @@ while ($true) {
               $sentKeys[$k2] = $true
             }
           }
+          if ($c.tenMinBefore) {
+            $t10 = $dueDt.AddMinutes(-10)
+            $k10 = "$($todo.id)_10m_$effDate"
+            if ($now -ge $t10 -and ($now - $t10).TotalMinutes -le 15 -and -not $sentKeys.ContainsKey($k10)) {
+              Show-WindowsNotification "10 Min Before: $($todo.title)" "Starts at $($todo.dueTime) ($($todo.category))"
+              $sentKeys[$k10] = $true
+            }
+          }
+          if ($c.fiveMinBefore) {
+            $t5 = $dueDt.AddMinutes(-5)
+            $k5 = "$($todo.id)_5m_$effDate"
+            if ($now -ge $t5 -and ($now - $t5).TotalMinutes -le 15 -and -not $sentKeys.ContainsKey($k5)) {
+              Show-WindowsNotification "5 Min Before: $($todo.title)" "Starting soon at $($todo.dueTime) ($($todo.category))"
+              $sentKeys[$k5] = $true
+            }
+          }
         }
 
         if ($c -and $c.sameDayEnabled -and $c.sameDayTime) {

@@ -54,6 +54,32 @@ function getDueSlots(todo: SyncedTodo, rec: UserSyncRecord) {
     });
   }
 
+  if (custom?.tenMinBefore && todo.dueTime) {
+    const dueUtc = toUtcTimestamp(
+      effectiveDate,
+      todo.dueTime,
+      rec.timezoneOffsetMinutes
+    );
+    slots.push({
+      key: `${todo.id}_10m_${effectiveDate}_${todo.dueTime}`,
+      label: '10 Min Before Reminder',
+      triggerUtc: dueUtc - 10 * 60 * 1000,
+    });
+  }
+
+  if (custom?.fiveMinBefore && todo.dueTime) {
+    const dueUtc = toUtcTimestamp(
+      effectiveDate,
+      todo.dueTime,
+      rec.timezoneOffsetMinutes
+    );
+    slots.push({
+      key: `${todo.id}_5m_${effectiveDate}_${todo.dueTime}`,
+      label: '5 Min Before Reminder',
+      triggerUtc: dueUtc - 5 * 60 * 1000,
+    });
+  }
+
   const prevEnabled = custom
     ? custom.previousDayEnabled
     : todo.reminderTiming === 'previous_day' || todo.reminderTiming === 'both';

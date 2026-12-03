@@ -65,6 +65,8 @@ function parsePrompt(raw, explicitCategory) {
       sameDayTime: '08:30',
       oneHourBefore: Boolean(dueTime),
       halfHourBefore: Boolean(dueTime),
+      tenMinBefore: Boolean(dueTime),
+      fiveMinBefore: Boolean(dueTime),
     },
     completed: false,
   };

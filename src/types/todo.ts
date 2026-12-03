@@ -18,6 +18,8 @@ export interface CustomReminderConfig {
   sameDayTime: string; // HH:mm
   oneHourBefore?: boolean;
   halfHourBefore?: boolean;
+  tenMinBefore?: boolean;
+  fiveMinBefore?: boolean;
   exactEnabled?: boolean;
   exactDate?: string; // YYYY-MM-DD
   exactTime?: string; // HH:mm
