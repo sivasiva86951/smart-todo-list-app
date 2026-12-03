@@ -99,6 +99,15 @@ export interface TestChannelResult {
 export async function sendBackendTestNotification(params: {
   channels: NotificationChannels;
   pushSubscription?: PushSubscription | null;
+  task?: {
+    title: string;
+    dueDate?: string;
+    dueTime?: string;
+    category?: string;
+    priority?: string;
+    notes?: string;
+    dailyRepeat?: boolean;
+  };
 }): Promise<{ ok: boolean; results: TestChannelResult[]; error?: string }> {
   try {
     const res = await fetch('/api/test-notification', {
@@ -109,6 +118,7 @@ export async function sendBackendTestNotification(params: {
         pushSubscription: params.pushSubscription
           ? params.pushSubscription.toJSON()
           : undefined,
+        task: params.task,
       }),
     });
     const rawText = await res.text();

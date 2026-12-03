@@ -636,6 +636,7 @@ export const CategoriesView: React.FC<{
 /* ===================== SETTINGS VIEW ===================== */
 export const SettingsView: React.FC<{
   userId: string;
+  todos: Todo[];
   settings: ReminderSettings;
   channels: NotificationChannels;
   pushSubscription: PushSubscription | null;
@@ -648,6 +649,7 @@ export const SettingsView: React.FC<{
   onSendLocalTest: () => void;
 }> = ({
   userId,
+  todos,
   settings,
   channels,
   pushSubscription,
@@ -679,9 +681,21 @@ export const SettingsView: React.FC<{
   const handleTestAll = async () => {
     setTesting(true);
     setResults(null);
+    const activeTask = todos.find((t) => !t.completed) || todos[0];
     const res = await sendBackendTestNotification({
       channels,
       pushSubscription,
+      task: activeTask
+        ? {
+            title: activeTask.title,
+            dueDate: activeTask.dueDate,
+            dueTime: activeTask.dueTime,
+            category: activeTask.category,
+            priority: activeTask.priority,
+            notes: activeTask.notes,
+            dailyRepeat: activeTask.dailyRepeat,
+          }
+        : undefined,
     });
     setTesting(false);
     if (res.results.length > 0) {

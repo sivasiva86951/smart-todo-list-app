@@ -1415,6 +1415,7 @@ export function App() {
         {page === 'settings' && (
           <SettingsView
             userId={userId}
+            todos={todos}
             settings={settings}
             channels={channels}
             pushSubscription={pushSubscription}

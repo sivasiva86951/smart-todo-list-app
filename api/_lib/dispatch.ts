@@ -4,6 +4,15 @@ export interface NotificationPayload {
   title: string;
   body: string;
   tag?: string;
+  task?: {
+    title: string;
+    dueDate?: string;
+    dueTime?: string;
+    category?: string;
+    priority?: string;
+    notes?: string;
+    dailyRepeat?: boolean;
+  };
 }
 
 export interface ChannelDispatchResult {
@@ -32,6 +41,19 @@ async function sendEmail(
     .map((e) => e.trim())
     .filter(Boolean);
 
+  const t = payload.task;
+  const detailsHtml = t
+    ? `
+      <table style="width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:14px;color:#1b1c19;">
+        <tr><td style="padding:6px 0;color:#594143;width:100px;"><strong>Task</strong></td><td style="padding:6px 0;">${t.title}</td></tr>
+        ${t.dueDate ? `<tr><td style="padding:6px 0;color:#594143;"><strong>Due</strong></td><td style="padding:6px 0;">${t.dueDate}${t.dueTime ? ` at ${t.dueTime}` : ''}${t.dailyRepeat ? ' (Daily)' : ''}</td></tr>` : ''}
+        ${t.category ? `<tr><td style="padding:6px 0;color:#594143;"><strong>Category</strong></td><td style="padding:6px 0;">${t.category}</td></tr>` : ''}
+        ${t.priority ? `<tr><td style="padding:6px 0;color:#594143;"><strong>Priority</strong></td><td style="padding:6px 0;text-transform:capitalize;">${t.priority}</td></tr>` : ''}
+        ${t.notes ? `<tr><td style="padding:6px 0;color:#594143;"><strong>Notes</strong></td><td style="padding:6px 0;">${t.notes}</td></tr>` : ''}
+      </table>
+    `
+    : `<p style="color:#334155;font-size:15px;line-height:1.5;margin:0 0 16px;">${payload.body}</p>`;
+
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -41,12 +63,12 @@ async function sendEmail(
     body: JSON.stringify({
       from,
       to: recipients,
-      subject: payload.title,
+      subject: t ? `Task Reminder: ${t.title}` : payload.title,
       html: `
-        <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:20px;border:1px solid #e2e8f0;border-radius:16px;">
+        <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:20px;border:1px solid #e0bec1;border-radius:14px;background:#fbf9f4;">
           <h2 style="color:#780026;margin:0 0 8px;">${payload.title}</h2>
-          <p style="color:#334155;font-size:15px;line-height:1.5;margin:0 0 16px;">${payload.body}</p>
-          <p style="color:#94a3b8;font-size:12px;margin:0;">Sent by SmartTodo</p>
+          ${detailsHtml}
+          <p style="color:#8c7072;font-size:12px;margin:0;">SmartTodo</p>
         </div>
       `,
     }),

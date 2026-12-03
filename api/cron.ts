@@ -122,6 +122,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               title: `${slot.label}: ${todo.title}`,
               body: `Due ${todo.dueDate}${todo.dueTime ? ` at ${todo.dueTime}` : ''} (${todo.category})`,
               tag: slot.key,
+              task: {
+                title: todo.title,
+                dueDate: todo.dueDate,
+                dueTime: todo.dueTime,
+                category: todo.category,
+                priority: todo.priority,
+                dailyRepeat: todo.dailyRepeat,
+              },
             });
             sentSet.add(slot.key);
             dispatchedCount++;

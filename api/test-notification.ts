@@ -8,11 +8,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { channels, pushSubscription, title, body } = req.body as {
+    const { channels, pushSubscription, title, body, task } = req.body as {
       channels: ChannelConfig;
       pushSubscription?: unknown;
       title?: string;
       body?: string;
+      task?: {
+        title: string;
+        dueDate?: string;
+        dueTime?: string;
+        category?: string;
+        priority?: string;
+        notes?: string;
+        dailyRepeat?: boolean;
+      };
     };
 
     if (!channels) {
@@ -20,11 +29,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const results = await dispatchAllChannels(channels, pushSubscription, {
-      title: title || 'Remindly Test Alert',
+      title: title || (task ? `Task Reminder: ${task.title}` : 'SmartTodo Task Reminder'),
       body:
         body ||
-        'Your multi-channel reminder (Email / WhatsApp / SMS / Web Push) is connected!',
+        (task
+          ? `Due ${task.dueDate || 'Today'}${task.dueTime ? ` at ${task.dueTime}` : ''} (${task.category || 'Work'})`
+          : 'Your SmartTodo Email and Web Push reminders are active.'),
       tag: `test_${Date.now()}`,
+      task: task || {
+        title: 'Sample Task Reminder',
+        dueDate: new Date().toISOString().slice(0, 10),
+        dueTime: '09:30',
+        category: 'Work',
+        priority: 'medium',
+      },
     });
 
     if (results.length === 0) {
