@@ -821,7 +821,6 @@ export const SettingsView: React.FC<{
   channels: NotificationChannels;
   pushSubscription: PushSubscription | null;
   permissionState: NotificationPermission;
-  onUpdateUserId: (next: string) => void;
   onUpdateSettings: (next: ReminderSettings) => void;
   onUpdateChannels: (next: NotificationChannels) => void;
   onUpdatePushSubscription: (sub: PushSubscription | null) => void;
@@ -834,7 +833,6 @@ export const SettingsView: React.FC<{
   channels,
   pushSubscription,
   permissionState,
-  onUpdateUserId,
   onUpdateSettings,
   onUpdateChannels,
   onUpdatePushSubscription,
@@ -1076,25 +1074,17 @@ export const SettingsView: React.FC<{
             <div className="flex flex-col gap-1.5 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
               <div className="flex items-center justify-between">
                 <span className="font-label font-semibold">Your Sync ID</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateUserId(
-                      typeof crypto !== 'undefined' && crypto.randomUUID
-                        ? crypto.randomUUID().slice(0, 8)
-                        : `user_${Date.now()}`
-                    )
-                  }
-                  className="text-[11px] font-semibold text-light-primary dark:text-dark-primary hover:underline"
-                >
-                  New Random ID
-                </button>
+                <span className="text-[11px] font-medium text-light-on-surface-variant">
+                  Locked to Email
+                </span>
               </div>
               <input
                 type="text"
                 value={userId}
-                onChange={(e) => onUpdateUserId(e.target.value)}
-                className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1.5 font-mono text-xs"
+                readOnly
+                disabled
+                title="Sync ID is locked to your account email"
+                className="rounded-lg border border-light-outline-variant bg-light-surface-container dark:bg-dark-surface-container-high px-2.5 py-1.5 font-mono text-xs text-light-on-surface-variant cursor-not-allowed opacity-85"
               />
             </div>
             <div className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">

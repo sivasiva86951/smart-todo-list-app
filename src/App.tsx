@@ -72,6 +72,7 @@ export function App() {
   const [pushSubscription, setPushSubscription] =
     useState<PushSubscription | null>(null);
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
+  const [avatarError, setAvatarError] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authPromptMessage, setAuthPromptMessage] = useState<string | null>(null);
   const [userId, setUserId] = useState<string>(() => {
@@ -191,6 +192,14 @@ export function App() {
           clearSession();
           setSession(null);
           showToast('Session expired — please sign in again');
+        } else {
+          const data = (await res.json()) as { session?: AuthSession };
+          if (data.session) {
+            setSession(data.session);
+            saveSession(data.session);
+            setUserId(data.session.email);
+            saveUserId(data.session.email);
+          }
         }
       })
       .catch(() => {
@@ -1112,9 +1121,19 @@ export function App() {
             onClick={() => setIsAuthModalOpen(true)}
             className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-85 transition-opacity"
           >
-            <div className="w-9 h-9 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-headline text-xs font-bold shrink-0">
-              {session ? session.name.slice(0, 2).toUpperCase() : 'ST'}
-            </div>
+            {session?.picture && !avatarError ? (
+              <img
+                src={session.picture}
+                alt={session.name}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarError(true)}
+                className="w-9 h-9 rounded-full object-cover shrink-0 border border-light-outline-variant/60 dark:border-dark-outline-variant/60"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-headline text-xs font-bold shrink-0">
+                {session ? session.name.slice(0, 2).toUpperCase() : 'ST'}
+              </div>
+            )}
             <div className="flex flex-col min-w-0">
               <span className="font-title text-sm font-semibold truncate">
                 {session ? session.name : 'Sign in to sync'}
@@ -2036,17 +2055,12 @@ export function App() {
 
         {page === 'settings' && (
           <SettingsView
-            userId={userId}
+            userId={session ? session.email : userId}
             todos={todos}
             settings={settings}
             channels={channels}
             pushSubscription={pushSubscription}
             permissionState={permissionState}
-            onUpdateUserId={(next) => {
-              const clean = next.trim() || 'default_user';
-              setUserId(clean);
-              saveUserId(clean);
-            }}
             onUpdateSettings={handleUpdateSettings}
             onUpdateChannels={handleUpdateChannels}
             onUpdatePushSubscription={setPushSubscription}
@@ -2198,6 +2212,7 @@ export function App() {
         }}
         onSuccess={async (nextSession) => {
           setAuthPromptMessage(null);
+          setAvatarError(false);
           saveSession(nextSession);
           setSession(nextSession);
           setUserId(nextSession.email);

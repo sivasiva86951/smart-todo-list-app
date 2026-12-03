@@ -7,6 +7,7 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 interface StoredAuthUser {
   email: string;
   name: string;
+  picture?: string;
   passwordHash?: string; // salt:hash
   provider: 'email' | 'google';
   createdAt: string;
@@ -16,6 +17,7 @@ interface StoredSession {
   token: string;
   email: string;
   name: string;
+  picture?: string;
   provider: 'email' | 'google';
   expiresAt: number;
 }
@@ -39,6 +41,7 @@ async function createSession(user: StoredAuthUser): Promise<StoredSession> {
     token,
     email: user.email,
     name: user.name,
+    picture: user.picture,
     provider: user.provider,
     expiresAt: Date.now() + SESSION_TTL_MS,
   };
@@ -119,6 +122,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const gUser = (await gRes.json()) as {
         email?: string;
         name?: string;
+        picture?: string;
       };
       if (!gUser.email) {
         return res.status(400).json({ error: 'Google account has no email.' });
@@ -128,10 +132,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       let user: StoredAuthUser;
       if (raw) {
         user = JSON.parse(raw) as StoredAuthUser;
+        if (gUser.picture && user.picture !== gUser.picture) {
+          user.picture = gUser.picture;
+          await kvSet(`remindly:auth:${cleanEmail}`, JSON.stringify(user));
+        }
       } else {
         user = {
           email: cleanEmail,
           name: gUser.name || cleanEmail.split('@')[0],
+          picture: gUser.picture,
           provider: 'google',
           createdAt: new Date().toISOString(),
         };
