@@ -165,3 +165,7 @@ export function getOrCreateUserId(): string {
     return 'default_user';
   }
 }
+
+export function saveUserId(userId: string): void {
+  localStorage.setItem(USER_ID_KEY, userId);
+}

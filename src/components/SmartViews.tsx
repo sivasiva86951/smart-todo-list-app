@@ -673,20 +673,24 @@ export const CategoriesView: React.FC<{
 
 /* ===================== SETTINGS VIEW ===================== */
 export const SettingsView: React.FC<{
+  userId: string;
   settings: ReminderSettings;
   channels: NotificationChannels;
   pushSubscription: PushSubscription | null;
   permissionState: NotificationPermission;
+  onUpdateUserId: (next: string) => void;
   onUpdateSettings: (next: ReminderSettings) => void;
   onUpdateChannels: (next: NotificationChannels) => void;
   onUpdatePushSubscription: (sub: PushSubscription | null) => void;
   onRequestPermission: () => Promise<NotificationPermission>;
   onSendLocalTest: () => void;
 }> = ({
+  userId,
   settings,
   channels,
   pushSubscription,
   permissionState,
+  onUpdateUserId,
   onUpdateSettings,
   onUpdateChannels,
   onUpdatePushSubscription,
@@ -978,6 +982,43 @@ export const SettingsView: React.FC<{
               ))}
             </div>
           )}
+        </article>
+
+        {/* AI Platforms & MCP Integration */}
+        <article className="lg:col-span-12 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-lg font-semibold">
+                Claude, ChatGPT &amp; Antigravity AI Integration
+              </h2>
+              <p className="text-xs text-light-on-surface-variant">
+                Send prompts from any AI platform (e.g. &ldquo;Client meeting Eve 6 Pm&rdquo; or &ldquo;Daily standup 9:30 AM&rdquo;) directly into your SmartTodo list.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <label className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
+              <span className="font-label font-semibold">Your Sync ID (userId)</span>
+              <input
+                type="text"
+                value={userId}
+                onChange={(e) => onUpdateUserId(e.target.value)}
+                className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1.5 font-mono text-xs"
+              />
+            </label>
+            <div className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
+              <span className="font-label font-semibold">Remote MCP URL (Claude / Antigravity)</span>
+              <code className="break-all rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2 py-1.5 font-mono text-[11px]">
+                https://remindly-todo-app.vercel.app/api/mcp
+              </code>
+            </div>
+            <div className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
+              <span className="font-label font-semibold">ChatGPT Action OpenAPI URL</span>
+              <code className="break-all rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2 py-1.5 font-mono text-[11px]">
+                https://remindly-todo-app.vercel.app/openapi.json
+              </code>
+            </div>
+          </div>
         </article>
       </section>
     </div>

@@ -28,6 +28,7 @@ import {
   saveSettings,
   saveTheme,
   saveTodos,
+  saveUserId,
 } from './utils/storage';
 import { syncWithBackend } from './utils/pushClient';
 import { highlightTaskInGoogleCalendar } from './utils/googleCalendar';
@@ -61,7 +62,7 @@ export function App() {
   );
   const [pushSubscription, setPushSubscription] =
     useState<PushSubscription | null>(null);
-  const [userId] = useState<string>(() => getOrCreateUserId());
+  const [userId, setUserId] = useState<string>(() => getOrCreateUserId());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
 
   const [page, setPage] = useState<PageRoute>('dashboard');
@@ -141,6 +142,38 @@ export function App() {
     }, 600);
     return () => window.clearTimeout(timer);
   }, [userId, todos, settings, channels, pushSubscription]);
+
+  // Pull tasks created externally by Claude / ChatGPT / Antigravity MCP
+  useEffect(() => {
+    let cancelled = false;
+    const pullRemoteTasks = async () => {
+      try {
+        const res = await fetch(
+          `/api/tasks?userId=${encodeURIComponent(userId)}`
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { todos?: Todo[] };
+        if (cancelled || !Array.isArray(data.todos) || data.todos.length === 0)
+          return;
+        setTodos((prev) => {
+          const existingIds = new Set(prev.map((t) => t.id));
+          const incoming = data.todos!.filter((t) => !existingIds.has(t.id));
+          if (incoming.length === 0) return prev;
+          const merged = [...incoming, ...prev];
+          saveTodos(merged);
+          return merged;
+        });
+      } catch {
+        // Ignore network errors
+      }
+    };
+    void pullRemoteTasks();
+    const interval = window.setInterval(pullRemoteTasks, 20000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [userId]);
 
   const {
     activeReminders,
@@ -1381,10 +1414,16 @@ export function App() {
 
         {page === 'settings' && (
           <SettingsView
+            userId={userId}
             settings={settings}
             channels={channels}
             pushSubscription={pushSubscription}
             permissionState={permissionState}
+            onUpdateUserId={(next) => {
+              const clean = next.trim() || 'default_user';
+              setUserId(clean);
+              saveUserId(clean);
+            }}
             onUpdateSettings={handleUpdateSettings}
             onUpdateChannels={handleUpdateChannels}
             onUpdatePushSubscription={setPushSubscription}

@@ -1,0 +1,66 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartTodo Prompt & Reminder API",
+    "version": "1.0.0",
+    "description": "Create daily, recurring, and timed tasks with 1-hour & 30-min reminders from natural-language prompts."
+  },
+  "servers": [
+    {
+      "url": "https://remindly-todo-app.vercel.app"
+    }
+  ],
+  "paths": {
+    "/api/prompt-task": {
+      "post": {
+        "operationId": "createTaskFromPrompt",
+        "summary": "Create a SmartTodo task from a natural-language prompt",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["prompt"],
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "description": "e.g. 'Client meeting Eve 6 Pm' or 'Daily standup 9:30 AM'"
+                  },
+                  "userId": {
+                    "type": "string",
+                    "description": "Your SmartTodo Sync ID from Settings"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Task created"
+          }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "listTasks",
+        "summary": "List SmartTodo tasks for a user",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of tasks"
+          }
+        }
+      }
+    }
+  }
+}
