@@ -1,5 +1,4 @@
 import React from 'react';
-import { Bell, Check, CheckCheck, Sparkles, X } from 'lucide-react';
 import { TriggeredReminder } from '../types/todo';
 import { formatDueDateLabel, formatTime12h } from '../utils/dateUtils';
 
@@ -23,24 +22,26 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-xs sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
       <div
-        className="animate-slide-up sm:animate-fade-scale flex max-h-[85vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900 sm:max-w-md sm:rounded-3xl"
+        className="animate-slide-up flex max-h-[85vh] w-full flex-col rounded-t-3xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 shadow-2xl sm:max-w-md sm:rounded-2xl"
         role="dialog"
         aria-modal="true"
       >
-        <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+        <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-light-outline-variant/60 sm:hidden" />
 
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-light-outline-variant/50 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
-              <Bell className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-light-secondary/15 text-light-secondary dark:text-dark-secondary">
+              <span className="material-symbols-outlined text-[20px]">
+                notifications_active
+              </span>
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <h2 className="font-headline text-base font-bold">
                 Active Reminders
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="font-body text-xs text-light-on-surface-variant">
                 {reminders.length} unread alert{reminders.length === 1 ? '' : 's'}
               </p>
             </div>
@@ -51,18 +52,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
               <button
                 type="button"
                 onClick={onDismissAll}
-                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/15"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:bg-light-primary/10"
               >
-                <CheckCheck className="h-3.5 w-3.5" />
+                <span className="material-symbols-outlined text-[15px]">
+                  done_all
+                </span>
                 Clear all
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400"
+              aria-label="Close"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant"
             >
-              <X className="h-4 w-4" />
+              <span className="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
         </div>
@@ -70,15 +74,15 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
         <div className="flex-1 overflow-y-auto p-4">
           {reminders.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
-                <Sparkles className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <span className="material-symbols-outlined text-[36px] text-light-tertiary dark:text-dark-tertiary mb-2">
+                verified
+              </span>
+              <p className="font-title text-sm font-semibold">
                 You&apos;re all caught up!
               </p>
-              <p className="mt-1 max-w-xs text-xs text-slate-400">
-                Previous-day and before-9 AM reminders will appear here when they
-                trigger.
+              <p className="mt-1 max-w-xs font-body text-xs text-light-on-surface-variant">
+                Previous-day, same-day, and custom reminders will appear here
+                when triggered.
               </p>
             </div>
           ) : (
@@ -86,16 +90,10 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
               {reminders.map((rem) => (
                 <div
                   key={rem.key}
-                  className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
+                  className="rounded-xl border border-light-outline-variant/60 bg-light-surface-container-low dark:bg-dark-surface-container p-3.5"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`inline-flex rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                        rem.kind === 'previous_day'
-                          ? 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300'
-                          : 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
-                      }`}
-                    >
+                    <span className="inline-flex rounded-full bg-light-secondary/15 px-2.5 py-0.5 font-label text-[10px] font-bold uppercase tracking-wider text-light-secondary dark:text-dark-secondary">
                       {rem.kind === 'previous_day'
                         ? 'Previous Day Alert'
                         : rem.kind === 'custom_exact'
@@ -105,19 +103,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onDismiss(rem.key)}
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                      title="Dismiss"
+                      aria-label="Dismiss"
+                      className="text-light-on-surface-variant hover:text-light-on-surface"
                     >
-                      <X className="h-4 w-4" />
+                      <span className="material-symbols-outlined text-[16px]">
+                        close
+                      </span>
                     </button>
                   </div>
 
-                  <h4 className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <h4 className="mt-2 font-title text-sm font-semibold">
                     {rem.title}
                   </h4>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 font-body text-xs text-light-on-surface-variant">
                     Due {formatDueDateLabel(rem.dueDate)}
-                    {rem.dueTime ? ` at ${formatTime12h(rem.dueTime)}` : ''} ·{' '}
+                    {rem.dueTime ? ` at ${formatTime12h(rem.dueTime)}` : ''} •{' '}
                     {rem.category}
                   </p>
 
@@ -125,15 +125,17 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onCompleteTask(rem.todoId, rem.key)}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-light-primary dark:bg-dark-primary py-1.5 font-label text-xs font-semibold text-light-on-primary dark:text-dark-on-primary"
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <span className="material-symbols-outlined text-[14px]">
+                        check
+                      </span>
                       Mark Done
                     </button>
                     <button
                       type="button"
                       onClick={() => onDismiss(rem.key)}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-3 py-1.5 font-label text-xs font-semibold"
                     >
                       Dismiss
                     </button>

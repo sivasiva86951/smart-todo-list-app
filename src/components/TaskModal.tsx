@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Calendar, Clock, Sliders, X } from 'lucide-react';
 import {
   Category,
   CustomReminderConfig,
@@ -38,7 +37,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [dueDate, setDueDate] = useState(getTodayISO());
   const [dueTime, setDueTime] = useState('');
   const [priority, setPriority] = useState<Priority>('medium');
-  const [category, setCategory] = useState<Category>('Personal');
+  const [category, setCategory] = useState<Category>('Work');
   const [reminderTiming, setReminderTiming] =
     useState<ReminderTiming>('same_day_before_9am');
 
@@ -85,7 +84,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDueDate(getTodayISO());
       setDueTime('');
       setPriority('medium');
-      setCategory('Personal');
+      setCategory('Work');
       setReminderTiming('same_day_before_9am');
       setCustomReminder({
         previousDayEnabled: false,
@@ -167,40 +166,46 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   };
 
   const presets: { value: ReminderTiming; label: string }[] = [
-    { value: 'same_day_before_9am', label: `Same Day (${formatTime12h(settings.sameDayMorningTime)})` },
-    { value: 'previous_day', label: `Day Before (${formatTime12h(settings.previousDayTime)})` },
+    {
+      value: 'same_day_before_9am',
+      label: `Same Day (${formatTime12h(settings.sameDayMorningTime)})`,
+    },
+    {
+      value: 'previous_day',
+      label: `Day Before (${formatTime12h(settings.previousDayTime)})`,
+    },
     { value: 'both', label: 'Both' },
     { value: 'custom', label: 'Custom Times' },
     { value: 'none', label: 'Off' },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-xs sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
       <div
-        className="animate-slide-up sm:animate-fade-scale max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-slate-900 sm:max-w-lg sm:rounded-3xl sm:p-6"
+        className="animate-slide-up max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 p-5 shadow-2xl sm:max-w-lg sm:rounded-2xl sm:p-6"
         role="dialog"
         aria-modal="true"
       >
-        {/* Mobile drag handle */}
-        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-light-outline-variant/60 dark:bg-dark-outline-variant/60 sm:hidden" />
 
         <div className="flex items-center justify-between pb-4">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          <h2 className="font-headline text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
             {editingTodo ? 'Edit Task' : 'New Task'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+            aria-label="Close"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high transition-colors"
           >
-            <X className="h-5 w-5" />
+            <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Title */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label className="mb-1.5 block font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Task Title
             </label>
             <input
@@ -210,13 +215,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="What needs to get done?"
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:border-indigo-400 dark:focus:bg-slate-800"
+              className="w-full rounded-xl border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-4 py-3 font-body text-sm font-medium text-light-on-surface dark:text-dark-on-surface outline-none focus:border-light-primary dark:focus:border-dark-primary"
             />
           </div>
 
           {/* Notes */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <label className="mb-1.5 block font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Notes (Optional)
             </label>
             <textarea
@@ -224,24 +229,24 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add details, links, or checklist items..."
-              className="w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:border-indigo-400 dark:focus:bg-slate-800"
+              className="w-full resize-none rounded-xl border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-4 py-2.5 font-body text-sm text-light-on-surface dark:text-dark-on-surface outline-none focus:border-light-primary dark:focus:border-dark-primary"
             />
           </div>
 
           {/* Date & Time */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Due Date & Time
+              <label className="font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Due Date &amp; Time
               </label>
               <div className="flex gap-1.5">
                 <button
                   type="button"
                   onClick={() => setDueDate(getTodayISO())}
-                  className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                  className={`rounded-lg px-2.5 py-0.5 font-label text-[11px] font-semibold transition-colors ${
                     dueDate === getTodayISO()
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                      ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                      : 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant'
                   }`}
                 >
                   Today
@@ -249,10 +254,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDueDate(getTomorrowISO())}
-                  className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                  className={`rounded-lg px-2.5 py-0.5 font-label text-[11px] font-semibold transition-colors ${
                     dueDate === getTomorrowISO()
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                      ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                      : 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant'
                   }`}
                 >
                   Tomorrow
@@ -260,7 +265,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <button
                   type="button"
                   onClick={setNextWeek}
-                  className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+                  className="rounded-lg bg-light-surface-container dark:bg-dark-surface-container px-2.5 py-0.5 font-label text-[11px] font-semibold text-light-on-surface-variant dark:text-dark-on-surface-variant"
                 >
                   +7 Days
                 </button>
@@ -268,44 +273,38 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="relative">
-                <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="date"
-                  required
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm font-medium text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white"
-                />
-              </div>
-              <div className="relative">
-                <Clock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="time"
-                  value={dueTime}
-                  onChange={(e) => setDueTime(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm font-medium text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white"
-                />
-              </div>
+              <input
+                type="date"
+                required
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full rounded-xl border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-3 py-2.5 text-sm font-medium outline-none focus:border-light-primary"
+              />
+              <input
+                type="time"
+                value={dueTime}
+                onChange={(e) => setDueTime(e.target.value)}
+                className="w-full rounded-xl border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-3 py-2.5 text-sm font-medium outline-none focus:border-light-primary"
+              />
             </div>
           </div>
 
           {/* Priority & Category */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <label className="mb-1.5 block font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Priority
               </label>
-              <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-light-surface-container dark:bg-dark-surface-container p-1">
                 {PRIORITIES.map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setPriority(p)}
-                    className={`rounded-xl py-2 text-xs font-semibold capitalize transition-all ${
+                    className={`rounded-lg py-2 font-label text-xs font-semibold capitalize transition-all ${
                       priority === p
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
-                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                        ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-xs'
+                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                     }`}
                   >
                     {p}
@@ -315,13 +314,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <label className="mb-1.5 block font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as Category)}
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white"
+                className="w-full rounded-xl border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-3.5 py-2.5 text-sm font-medium outline-none focus:border-light-primary"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -333,13 +332,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           </div>
 
           {/* Reminder Timing + Per-Task Custom Time Controls */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
-            <label className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <Bell className="h-3.5 w-3.5 text-indigo-500" />
+          <div className="rounded-xl border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-low/70 dark:bg-dark-surface-container/60 p-3.5">
+            <label className="mb-2 flex items-center gap-1.5 font-label text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary">
+                notifications_active
+              </span>
               Reminder Notification Time
             </label>
 
-            {/* Quick Presets */}
             <div className="flex flex-wrap gap-1.5">
               {presets.map((p) => {
                 const active = reminderTiming === p.value;
@@ -348,10 +348,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     key={p.value}
                     type="button"
                     onClick={() => selectPreset(p.value)}
-                    className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`rounded-lg px-2.5 py-1.5 font-label text-xs font-semibold transition-all ${
                       active
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700'
+                        ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                        : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant/60'
                     }`}
                   >
                     {p.label}
@@ -360,11 +360,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               })}
             </div>
 
-            {/* Granular Custom Time Controls */}
             {reminderTiming !== 'none' && (
-              <div className="mt-3 space-y-2.5 border-t border-slate-200/80 pt-3 dark:border-slate-700/70">
+              <div className="mt-3 space-y-2.5 border-t border-light-outline-variant/50 dark:border-dark-outline-variant/50 pt-3">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
                     <input
                       type="checkbox"
                       checked={customReminder.sameDayEnabled}
@@ -375,7 +374,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                           sameDayEnabled: e.target.checked,
                         }));
                       }}
-                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="h-4 w-4 rounded text-light-primary"
                     />
                     Same Day Alert
                   </label>
@@ -390,12 +389,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                         sameDayTime: e.target.value,
                       }));
                     }}
-                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1 text-xs font-semibold disabled:opacity-40"
                   />
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
                     <input
                       type="checkbox"
                       checked={customReminder.previousDayEnabled}
@@ -406,7 +405,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                           previousDayEnabled: e.target.checked,
                         }));
                       }}
-                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="h-4 w-4 rounded text-light-primary"
                     />
                     Previous Day Alert
                   </label>
@@ -421,12 +420,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                         previousDayTime: e.target.value,
                       }));
                     }}
-                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1 text-xs font-semibold disabled:opacity-40"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
                     <input
                       type="checkbox"
                       checked={Boolean(customReminder.exactEnabled)}
@@ -439,10 +438,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                           exactTime: prev.exactTime || '09:00',
                         }));
                       }}
-                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="h-4 w-4 rounded text-light-primary"
                     />
-                    <Sliders className="h-3.5 w-3.5 text-indigo-500" />
-                    Exact Custom Date & Time
+                    Exact Custom Date &amp; Time
                   </label>
                   {customReminder.exactEnabled && (
                     <div className="grid grid-cols-2 gap-2 pl-6">
@@ -456,7 +454,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                             exactDate: e.target.value,
                           }));
                         }}
-                        className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1 text-xs font-semibold"
                       />
                       <input
                         type="time"
@@ -468,7 +466,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                             exactTime: e.target.value,
                           }));
                         }}
-                        className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1 text-xs font-semibold"
                       />
                     </div>
                   )}
@@ -482,13 +480,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-2xl border border-slate-200 py-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="flex-1 rounded-xl border border-light-outline-variant/70 py-2.5 font-label text-sm font-semibold hover:bg-light-surface-container-low"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 rounded-2xl bg-indigo-600 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition-all hover:bg-indigo-700 active:scale-[0.98]"
+              className="flex-1 rounded-xl bg-light-primary dark:bg-dark-primary py-2.5 font-label text-sm font-semibold text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container transition-colors"
             >
               {editingTodo ? 'Save Changes' : 'Create Task'}
             </button>

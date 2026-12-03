@@ -27,6 +27,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       tag: `test_${Date.now()}`,
     });
 
+    if (results.length === 0) {
+      return res.status(200).json({
+        ok: true,
+        results: [
+          {
+            channel: 'webPush',
+            status: 'skipped',
+            detail: 'Enable at least one channel (Email, WhatsApp, SMS, or Web Push) to test.',
+          },
+        ],
+      });
+    }
+
     return res.status(200).json({ ok: true, results });
   } catch (err) {
     return res.status(500).json({

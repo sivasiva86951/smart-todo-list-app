@@ -111,7 +111,17 @@ export async function sendBackendTestNotification(params: {
           : undefined,
       }),
     });
-    const data = await res.json();
+    const rawText = await res.text();
+    let data: { error?: string; results?: TestChannelResult[] } = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      return {
+        ok: false,
+        results: [],
+        error: rawText || `Server returned HTTP ${res.status}`,
+      };
+    }
     if (!res.ok) {
       return { ok: false, results: [], error: data.error || 'Request failed' };
     }
