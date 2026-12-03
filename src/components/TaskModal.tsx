@@ -8,7 +8,6 @@ import {
   Todo,
 } from '../types/todo';
 import {
-  formatTime12h,
   getTodayISO,
   getTomorrowISO,
   toLocalISODate,
