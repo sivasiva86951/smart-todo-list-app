@@ -122,6 +122,8 @@ export function App() {
   const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
   const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
   const [isListeningCommand, setIsListeningCommand] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
+  const [micError, setMicError] = useState<string | null>(null);
 
   const speechRecClass =
     typeof window !== 'undefined'
@@ -129,7 +131,8 @@ export function App() {
         (window as unknown as Record<string, unknown>).webkitSpeechRecognition
       : null;
   const speechSupported = Boolean(speechRecClass);
-  const wakeRecRef = useRef<{ stop: () => void } | null>(null);
+  const activeRecRef = useRef<{ stop: () => void } | null>(null);
+  const awaitingVoiceCmdRef = useRef(false);
 
   const showToast = (msg: string, calendarUrl?: string) => {
     setToastMsg(msg);
@@ -342,27 +345,34 @@ export function App() {
     showToast('Task deleted');
   };
 
-  const handleAddCategory = (name: string) => {
+  const handleAddCategory = useCallback((name: string) => {
     const clean = name.trim();
     if (!clean) return;
-    if (categories.some((c) => c.toLowerCase() === clean.toLowerCase())) {
-      showToast(`"${clean}" already exists`);
-      return;
-    }
-    const next = [...categories, clean];
-    setCategories(next);
-    saveCategories(next);
-    showToast(`Added category "${clean}"`);
-  };
+    setCategories((prev) => {
+      if (prev.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+        showToast(`"${clean}" already exists`);
+        return prev;
+      }
+      const next = [...prev, clean];
+      saveCategories(next);
+      showToast(`Added category "${clean}"`);
+      return next;
+    });
+  }, []);
 
-  const handleDeleteCategory = (name: string) => {
-    if (categories.length <= 1) return;
-    const next = categories.filter((c) => c !== name);
-    setCategories(next);
-    saveCategories(next);
-    if (selectedCategory === name) setSelectedCategory('All');
-    showToast(`Removed category "${name}"`);
-  };
+  const handleDeleteCategory = useCallback(
+    (name: string) => {
+      setCategories((prev) => {
+        if (prev.length <= 1) return prev;
+        const next = prev.filter((c) => c !== name);
+        saveCategories(next);
+        return next;
+      });
+      if (selectedCategory === name) setSelectedCategory('All');
+      showToast(`Removed category "${name}"`);
+    },
+    [selectedCategory]
+  );
 
   const speakSmarty = useCallback(
     (text: string) => {
@@ -423,6 +433,7 @@ export function App() {
         handleAddCategory(action.name);
       } else if (action.type === 'navigate') {
         setPage(action.page);
+        window.setTimeout(() => setIsSmartyOpen(false), 350);
       } else if (action.type === 'theme') {
         setTheme(action.mode);
       }
@@ -438,11 +449,25 @@ export function App() {
       setSmartyMessages((prev) => [...prev, userMsg, botMsg]);
       speakSmarty(action.reply);
     },
-    [todos, categories, settings, smartyPendingPrompt, speakSmarty]
+    [
+      todos,
+      categories,
+      settings,
+      smartyPendingPrompt,
+      speakSmarty,
+      handleAddCategory,
+    ]
   );
 
   const startVoiceCommand = useCallback(() => {
     if (!speechRecClass) return;
+    setMicError(null);
+    setLiveTranscript('');
+    try {
+      activeRecRef.current?.stop();
+    } catch {
+      // Ignore
+    }
     try {
       const Rec = speechRecClass as new () => {
         lang: string;
@@ -450,28 +475,42 @@ export function App() {
         maxAlternatives: number;
         onstart: (() => void) | null;
         onend: (() => void) | null;
-        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((ev: { error?: string }) => void) | null;
+        onresult: ((ev: { results: ArrayLike<{ isFinal?: boolean } & ArrayLike<{ transcript: string }>> }) => void) | null;
         start: () => void;
+        stop: () => void;
       };
       const rec = new Rec();
       rec.lang = 'en-US';
-      rec.interimResults = false;
+      rec.interimResults = true;
       rec.maxAlternatives = 1;
+      activeRecRef.current = rec;
+
       rec.onstart = () => setIsListeningCommand(true);
+      rec.onerror = (ev) => {
+        setIsListeningCommand(false);
+        if (ev.error && ev.error !== 'aborted') {
+          setMicError(`Mic error: ${ev.error}. Please allow microphone access.`);
+        }
+      };
       rec.onend = () => setIsListeningCommand(false);
       rec.onresult = (ev) => {
-        const transcript = ev.results?.[0]?.[0]?.transcript;
-        if (transcript) {
-          handleSmartyCommand(transcript);
+        const last = ev.results[ev.results.length - 1];
+        const transcript = last?.[0]?.transcript || '';
+        setLiveTranscript(transcript);
+        if (last?.isFinal && transcript.trim()) {
+          setLiveTranscript('');
+          handleSmartyCommand(transcript.trim());
         }
       };
       rec.start();
     } catch {
       setIsListeningCommand(false);
+      setMicError('Could not start microphone.');
     }
   }, [speechRecClass, handleSmartyCommand]);
 
-  // Continuous wake-word listener for "Hey Smarty" / "Hi Smarty"
+  // Single unified continuous wake-word listener for "Hey Smarty" / "Hi Smarty"
   useEffect(() => {
     if (!wakeWordEnabled || !speechRecClass || isListeningCommand) return;
     let stopped = false;
@@ -479,7 +518,8 @@ export function App() {
       lang: string;
       continuous: boolean;
       interimResults: boolean;
-      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onresult: ((ev: { results: ArrayLike<{ isFinal?: boolean } & ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: ((ev: { error?: string }) => void) | null;
       onend: (() => void) | null;
       start: () => void;
       stop: () => void;
@@ -487,41 +527,69 @@ export function App() {
     const rec = new Rec();
     rec.lang = 'en-US';
     rec.continuous = true;
-    rec.interimResults = false;
+    rec.interimResults = true;
+    activeRecRef.current = rec;
 
     rec.onresult = (ev) => {
-      const lastIdx = ev.results.length - 1;
-      const transcript = ev.results[lastIdx]?.[0]?.transcript || '';
+      const last = ev.results[ev.results.length - 1];
+      const transcript = (last?.[0]?.transcript || '').trim();
+      if (!transcript) return;
+
+      if (isSmartyOpen) {
+        setLiveTranscript(transcript);
+      }
+
+      if (!last?.isFinal) return;
+      setLiveTranscript('');
+
       const wakeMatch = transcript.match(/\b(hey|hi|hello|ok)\s+smarty\b(.*)$/i);
       if (wakeMatch) {
         playReminderChime();
         setIsSmartyOpen(true);
         const trailing = (wakeMatch[2] || '').trim();
         if (trailing.length > 2) {
+          awaitingVoiceCmdRef.current = false;
           handleSmartyCommand(trailing);
         } else {
+          awaitingVoiceCmdRef.current = true;
+          setIsListeningCommand(true);
           speakSmarty("Hi! I'm Smarty. What should I do?");
-          rec.stop();
-          window.setTimeout(() => startVoiceCommand(), 650);
         }
+        return;
+      }
+
+      if (awaitingVoiceCmdRef.current || isSmartyOpen) {
+        awaitingVoiceCmdRef.current = false;
+        setIsListeningCommand(false);
+        handleSmartyCommand(transcript);
+      }
+    };
+
+    rec.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        setMicError('Microphone permission denied.');
+        setWakeWordEnabled(false);
       }
     };
 
     rec.onend = () => {
       if (!stopped && wakeWordEnabled && !isListeningCommand) {
-        try {
-          rec.start();
-        } catch {
-          // Ignore restart error
-        }
+        window.setTimeout(() => {
+          if (!stopped) {
+            try {
+              rec.start();
+            } catch {
+              // Ignore
+            }
+          }
+        }, 250);
       }
     };
 
     try {
       rec.start();
-      wakeRecRef.current = rec;
     } catch {
-      // Ignore start error
+      // Ignore
     }
 
     return () => {
@@ -536,9 +604,9 @@ export function App() {
     wakeWordEnabled,
     speechRecClass,
     isListeningCommand,
+    isSmartyOpen,
     handleSmartyCommand,
     speakSmarty,
-    startVoiceCommand,
   ]);
 
   // KPIs
@@ -812,7 +880,7 @@ export function App() {
               Categories
             </span>
             <div className="flex flex-col gap-1">
-              {categories.slice(0, 5).map((cat, idx) => {
+              {categories.map((cat, idx) => {
                 const dot =
                   idx % 3 === 0
                     ? 'bg-light-primary dark:bg-dark-primary'
@@ -1897,6 +1965,8 @@ export function App() {
         wakeWordEnabled={wakeWordEnabled}
         voiceReplyEnabled={voiceReplyEnabled}
         isListeningCommand={isListeningCommand}
+        liveTranscript={liveTranscript}
+        micError={micError}
         speechSupported={speechSupported}
         onClose={() => setIsSmartyOpen(false)}
         onSendCommand={handleSmartyCommand}

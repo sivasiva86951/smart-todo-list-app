@@ -13,6 +13,8 @@ interface SmartyModalProps {
   wakeWordEnabled: boolean;
   voiceReplyEnabled: boolean;
   isListeningCommand: boolean;
+  liveTranscript: string;
+  micError: string | null;
   speechSupported: boolean;
   onClose: () => void;
   onSendCommand: (text: string) => void;
@@ -34,6 +36,8 @@ export const SmartyModal: React.FC<SmartyModalProps> = ({
   wakeWordEnabled,
   voiceReplyEnabled,
   isListeningCommand,
+  liveTranscript,
+  micError,
   speechSupported,
   onClose,
   onSendCommand,
@@ -177,6 +181,19 @@ export const SmartyModal: React.FC<SmartyModalProps> = ({
         </div>
 
         {/* Input & Mic */}
+        {(liveTranscript || micError) && (
+          <div className="px-4 py-1.5 text-xs border-t border-light-outline-variant/40 bg-light-surface-container-low dark:bg-dark-surface-container">
+            {micError ? (
+              <span className="text-light-error dark:text-dark-error font-medium">
+                {micError}
+              </span>
+            ) : (
+              <span className="text-light-primary dark:text-dark-primary font-medium">
+                Listening: &ldquo;{liveTranscript}&rdquo;
+              </span>
+            )}
+          </div>
+        )}
         <form
           onSubmit={handleSubmit}
           className="flex items-center gap-2 border-t border-light-outline-variant/50 p-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low"
