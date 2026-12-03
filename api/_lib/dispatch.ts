@@ -106,8 +106,14 @@ async function sendWebPush(
   }
 
   try {
-    const webpushModule = await import('web-push');
-    const webpush = webpushModule.default;
+    const webpushModule = (await import('web-push')) as unknown as {
+      default?: typeof import('web-push');
+      setVapidDetails?: typeof import('web-push').setVapidDetails;
+      sendNotification?: typeof import('web-push').sendNotification;
+    };
+    const webpush = webpushModule.default?.setVapidDetails
+      ? webpushModule.default
+      : (webpushModule as typeof import('web-push'));
     webpush.setVapidDetails(subject, pub, priv);
     await webpush.sendNotification(
       subscription as Parameters<typeof webpush.sendNotification>[0],
