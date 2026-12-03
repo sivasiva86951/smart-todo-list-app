@@ -7,7 +7,6 @@ import {
   Todo,
 } from './types/todo';
 import {
-  downloadTodoAsICS,
   formatDueDateLabel,
   formatTime12h,
   getGoogleCalendarUrl,
@@ -75,6 +74,8 @@ export function App() {
   const [dashFilter, setDashFilter] = useState<'all' | 'pending' | 'overdue'>(
     'all'
   );
+  const [showAllDashTasks, setShowAllDashTasks] = useState(false);
+  const [showAllMasterTasks, setShowAllMasterTasks] = useState(false);
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState<Priority>('medium');
   const [quickCategory, setQuickCategory] = useState<Category>('Work');
@@ -356,15 +357,19 @@ export function App() {
     });
   }, [todos, todayISO]);
 
-  const dashboardTasks = useMemo(() => {
-    return todos
-      .filter((t) => {
-        if (dashFilter === 'pending') return !t.completed;
-        if (dashFilter === 'overdue') return isOverdue(t);
-        return t.dueDate === todayISO || isOverdue(t) || !t.completed;
-      })
-      .slice(0, 6);
+  const dashboardFilteredTasks = useMemo(() => {
+    return todos.filter((t) => {
+      if (dashFilter === 'pending') return !t.completed;
+      if (dashFilter === 'overdue') return isOverdue(t);
+      return t.dueDate === todayISO || isOverdue(t) || !t.completed;
+    });
   }, [todos, dashFilter, todayISO]);
+
+  const dashboardTasks = useMemo(() => {
+    return showAllDashTasks
+      ? dashboardFilteredTasks
+      : dashboardFilteredTasks.slice(0, 5);
+  }, [dashboardFilteredTasks, showAllDashTasks]);
 
   const upcomingReminderSlots = useMemo(() => {
     return todos
@@ -401,6 +406,12 @@ export function App() {
         );
       });
   }, [todos, selectedCategory, priorityFilter, statusFilter, searchQuery]);
+
+  const visibleMasterTasks = useMemo(() => {
+    return showAllMasterTasks
+      ? filteredMasterTasks
+      : filteredMasterTasks.slice(0, 5);
+  }, [filteredMasterTasks, showAllMasterTasks]);
 
   const inspectedTask =
     filteredMasterTasks.find((t) => t.id === selectedTaskId) ||
@@ -931,94 +942,107 @@ export function App() {
                       No tasks match this filter.
                     </p>
                   ) : (
-                    <ul className="flex flex-col gap-2">
-                      {dashboardTasks.map((t) => {
-                        const overdue = isOverdue(t);
-                        return (
-                          <li
-                            key={t.id}
-                            className={`flex items-start justify-between gap-3 p-3 rounded-lg border transition-colors ${
-                              t.completed
-                                ? 'bg-light-surface-container-low/30 dark:bg-dark-surface-container/30 border-light-outline-variant/40 opacity-75'
-                                : overdue
-                                  ? 'bg-light-error-container/25 dark:bg-dark-error-container/20 border-light-error/25'
-                                  : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container/60 border-light-outline-variant/50 hover:border-light-primary/40'
-                            }`}
-                          >
-                            <div className="flex items-start gap-3 min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleTodo(t.id)}
-                                aria-label="Toggle task complete"
-                                className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${
-                                  t.completed
-                                    ? 'bg-light-tertiary border-light-tertiary text-light-on-tertiary'
-                                    : overdue
-                                      ? 'border-light-error'
-                                      : 'border-light-outline hover:border-light-primary'
-                                }`}
-                              >
-                                {t.completed && (
-                                  <span className="material-symbols-outlined text-[14px]">
-                                    check
-                                  </span>
-                                )}
-                              </button>
-                              <div
-                                onClick={() => {
-                                  setEditingTodo(t);
-                                  setIsTaskModalOpen(true);
-                                }}
-                                className="cursor-pointer flex flex-col gap-0.5 min-w-0"
-                              >
-                                <span
-                                  className={`font-title text-sm font-semibold ${
-                                    t.completed ? 'line-through opacity-60' : ''
-                                  }`}
-                                >
-                                  {t.title}
-                                </span>
-                                <div className="flex flex-wrap items-center gap-2 font-label text-[11px] text-light-on-surface-variant tabular-nums">
-                                  <span
-                                    className={
-                                      overdue
-                                        ? 'text-light-error font-semibold'
-                                        : ''
-                                    }
-                                  >
-                                    {formatDueDateLabel(t.dueDate)}
-                                    {t.dueTime
-                                      ? ` • ${formatTime12h(t.dueTime)}`
-                                      : ''}
-                                  </span>
-                                  <span>•</span>
-                                  <span>{t.category}</span>
-                                  {!t.completed && (
-                                    <>
-                                      <span>•</span>
-                                      <span>
-                                        {getReminderBadgeText(t, settings)}
-                                      </span>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                            <span
-                              className={`px-2 py-0.5 rounded-full font-label text-[11px] font-medium capitalize shrink-0 ${
+                    <>
+                      <ul className="flex flex-col gap-2">
+                        {dashboardTasks.map((t) => {
+                          const overdue = isOverdue(t);
+                          return (
+                            <li
+                              key={t.id}
+                              className={`flex items-start justify-between gap-3 p-3 rounded-lg border transition-colors ${
                                 t.completed
-                                  ? 'bg-light-tertiary/15 text-light-tertiary dark:text-dark-tertiary'
-                                  : t.priority === 'high'
-                                    ? 'bg-light-primary/10 text-light-primary dark:text-dark-primary'
-                                    : 'bg-light-surface-container-high text-light-on-surface-variant'
+                                  ? 'bg-light-surface-container-low/30 dark:bg-dark-surface-container/30 border-light-outline-variant/40 opacity-75'
+                                  : overdue
+                                    ? 'bg-light-error-container/25 dark:bg-dark-error-container/20 border-light-error/25'
+                                    : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container/60 border-light-outline-variant/50 hover:border-light-primary/40'
                               }`}
                             >
-                              {t.completed ? 'Done' : t.priority}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                              <div className="flex items-start gap-3 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleTodo(t.id)}
+                                  aria-label="Toggle task complete"
+                                  className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                    t.completed
+                                      ? 'bg-light-tertiary border-light-tertiary text-light-on-tertiary'
+                                      : overdue
+                                        ? 'border-light-error'
+                                        : 'border-light-outline hover:border-light-primary'
+                                  }`}
+                                >
+                                  {t.completed && (
+                                    <span className="material-symbols-outlined text-[14px]">
+                                      check
+                                    </span>
+                                  )}
+                                </button>
+                                <div
+                                  onClick={() => {
+                                    setEditingTodo(t);
+                                    setIsTaskModalOpen(true);
+                                  }}
+                                  className="cursor-pointer flex flex-col gap-0.5 min-w-0"
+                                >
+                                  <span
+                                    className={`font-title text-sm font-semibold ${
+                                      t.completed ? 'line-through opacity-60' : ''
+                                    }`}
+                                  >
+                                    {t.title}
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-2 font-label text-[11px] text-light-on-surface-variant tabular-nums">
+                                    <span
+                                      className={
+                                        overdue
+                                          ? 'text-light-error font-semibold'
+                                          : ''
+                                      }
+                                    >
+                                      {formatDueDateLabel(t.dueDate)}
+                                      {t.dueTime
+                                        ? ` • ${formatTime12h(t.dueTime)}`
+                                        : ''}
+                                    </span>
+                                    <span>•</span>
+                                    <span>{t.category}</span>
+                                    {!t.completed && (
+                                      <>
+                                        <span>•</span>
+                                        <span>
+                                          {getReminderBadgeText(t, settings)}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`px-2 py-0.5 rounded-full font-label text-[11px] font-medium capitalize shrink-0 ${
+                                  t.completed
+                                    ? 'bg-light-tertiary/15 text-light-tertiary dark:text-dark-tertiary'
+                                    : t.priority === 'high'
+                                      ? 'bg-light-primary/10 text-light-primary dark:text-dark-primary'
+                                      : 'bg-light-surface-container-high text-light-on-surface-variant'
+                                }`}
+                              >
+                                {t.completed ? 'Done' : t.priority}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {dashboardFilteredTasks.length > 5 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllDashTasks((v) => !v)}
+                          className="w-full py-2 rounded-lg border border-light-outline-variant/70 font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:bg-light-surface-container-low transition-colors"
+                        >
+                          {showAllDashTasks
+                            ? 'View less'
+                            : `View more (${dashboardFilteredTasks.length - 5} more)`}
+                        </button>
+                      )}
+                    </>
                   )}
                 </article>
 
@@ -1250,51 +1274,64 @@ export function App() {
                     No tasks found.
                   </p>
                 ) : (
-                  <ul className="flex flex-col gap-2">
-                    {filteredMasterTasks.map((t) => {
-                      const selected = inspectedTask?.id === t.id;
-                      return (
-                        <li
-                          key={t.id}
-                          onClick={() => setSelectedTaskId(t.id)}
-                          className={`cursor-pointer p-3 rounded-lg border flex items-start justify-between gap-3 transition-colors ${
-                            selected
-                              ? 'bg-light-primary/5 dark:bg-dark-primary/10 border-light-primary/40'
-                              : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container/60 border-light-outline-variant/50 hover:border-light-primary/30'
-                          }`}
-                        >
-                          <div className="flex items-start gap-3 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={t.completed}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                handleToggleTodo(t.id);
-                              }}
-                              className="mt-1 rounded text-light-primary"
-                            />
-                            <div className="flex flex-col gap-0.5 min-w-0">
-                              <span
-                                className={`font-title text-sm font-semibold ${
-                                  t.completed ? 'line-through opacity-60' : ''
-                                }`}
-                              >
-                                {t.title}
-                              </span>
-                              <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
-                                {formatDueDateLabel(t.dueDate)}
-                                {t.dueTime ? ` • ${formatTime12h(t.dueTime)}` : ''}{' '}
-                                • {t.category}
-                              </span>
+                  <>
+                    <ul className="flex flex-col gap-2">
+                      {visibleMasterTasks.map((t) => {
+                        const selected = inspectedTask?.id === t.id;
+                        return (
+                          <li
+                            key={t.id}
+                            onClick={() => setSelectedTaskId(t.id)}
+                            className={`cursor-pointer p-3 rounded-lg border flex items-start justify-between gap-3 transition-colors ${
+                              selected
+                                ? 'bg-light-primary/5 dark:bg-dark-primary/10 border-light-primary/40'
+                                : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container/60 border-light-outline-variant/50 hover:border-light-primary/30'
+                            }`}
+                          >
+                            <div className="flex items-start gap-3 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={t.completed}
+                                onChange={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleTodo(t.id);
+                                }}
+                                className="mt-1 rounded text-light-primary"
+                              />
+                              <div className="flex flex-col gap-0.5 min-w-0">
+                                <span
+                                  className={`font-title text-sm font-semibold ${
+                                    t.completed ? 'line-through opacity-60' : ''
+                                  }`}
+                                >
+                                  {t.title}
+                                </span>
+                                <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
+                                  {formatDueDateLabel(t.dueDate)}
+                                  {t.dueTime ? ` • ${formatTime12h(t.dueTime)}` : ''}{' '}
+                                  • {t.category}
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                          <span className="px-2 py-0.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high font-label text-[11px] capitalize shrink-0">
-                            {t.priority}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                            <span className="px-2 py-0.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high font-label text-[11px] capitalize shrink-0">
+                              {t.priority}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {filteredMasterTasks.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllMasterTasks((v) => !v)}
+                        className="w-full py-2 rounded-lg border border-light-outline-variant/70 font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:bg-light-surface-container-low transition-colors"
+                      >
+                        {showAllMasterTasks
+                          ? 'View less'
+                          : `View more (${filteredMasterTasks.length - 5} more)`}
+                      </button>
+                    )}
+                  </>
                 )}
               </article>
 
@@ -1421,25 +1458,14 @@ export function App() {
                         )}
                       </div>
                       {inspectedTask.reminderTiming !== 'none' && (
-                        <div className="mt-1 grid grid-cols-2 gap-2">
-                          <a
-                            href={getGoogleCalendarUrl(inspectedTask)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="py-2 rounded-lg bg-light-primary/10 text-light-primary dark:text-dark-primary text-center text-xs font-semibold hover:bg-light-primary/20"
-                          >
-                            + Google Calendar
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadTodoAsICS(inspectedTask, settings)
-                            }
-                            className="py-2 rounded-lg border border-light-outline-variant/70 text-xs font-semibold hover:bg-light-surface-container-low"
-                          >
-                            Download .ics
-                          </button>
-                        </div>
+                        <a
+                          href={getGoogleCalendarUrl(inspectedTask)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 block py-2 rounded-lg bg-light-primary/10 text-light-primary dark:text-dark-primary text-center text-xs font-semibold hover:bg-light-primary/20"
+                        >
+                          + Highlight in Google Calendar
+                        </a>
                       )}
                     </div>
                   </>

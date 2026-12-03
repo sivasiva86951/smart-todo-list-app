@@ -7,9 +7,9 @@ import {
   TriggeredReminder,
 } from '../types/todo';
 import {
-  downloadTodoAsICS,
   formatDueDateLabel,
   formatTime12h,
+  getGoogleCalendarUrl,
   getReminderSlotsForTodo,
   getTodayISO,
   isOverdue,
@@ -351,13 +351,14 @@ export const RemindersView: React.FC<{
                         {slot.label} • Due {formatDueDateLabel(todo.dueDate)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => downloadTodoAsICS(todo, settings)}
+                    <a
+                      href={getGoogleCalendarUrl(todo)}
+                      target="_blank"
+                      rel="noreferrer"
                       className="px-2.5 py-1 rounded-full bg-light-primary/10 text-light-primary dark:text-dark-primary font-label text-xs font-semibold hover:bg-light-primary/20"
                     >
-                      + Calendar (.ics)
-                    </button>
+                      + Google Calendar
+                    </a>
                   </div>
                 </div>
               ))}
