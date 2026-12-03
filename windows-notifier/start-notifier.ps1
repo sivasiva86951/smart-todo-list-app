@@ -100,6 +100,15 @@ while ($true) {
               $sentKeys[$k5] = $true
             }
           }
+          if ($c.customMinutesBefore -and [int]$c.customMinutesBefore -gt 0) {
+            $mins = [int]$c.customMinutesBefore
+            $tc = $dueDt.AddMinutes(-$mins)
+            $kc = "$($todo.id)_cm${mins}_$effDate"
+            if ($now -ge $tc -and ($now - $tc).TotalMinutes -le 15 -and -not $sentKeys.ContainsKey($kc)) {
+              Show-WindowsNotification "$mins Min Before: $($todo.title)" "Starts at $($todo.dueTime) ($($todo.category))"
+              $sentKeys[$kc] = $true
+            }
+          }
         }
 
         if ($c -and $c.sameDayEnabled -and $c.sameDayTime) {

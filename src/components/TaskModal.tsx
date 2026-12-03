@@ -164,6 +164,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       customReminder.halfHourBefore ||
       customReminder.tenMinBefore ||
       customReminder.fiveMinBefore ||
+      Boolean(
+        customReminder.customMinutesBefore &&
+          customReminder.customMinutesBefore > 0
+      ) ||
       customReminder.exactEnabled;
 
     onSave({
@@ -439,6 +443,33 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     />
                     5 min before
                   </label>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-label text-xs font-semibold">
+                    Extra Custom Minutes Before
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={1440}
+                      placeholder="e.g. 15"
+                      value={customReminder.customMinutesBefore || ''}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setReminderTiming('custom');
+                        setCustomReminder((prev) => ({
+                          ...prev,
+                          customMinutesBefore: val > 0 ? val : undefined,
+                        }));
+                      }}
+                      className="w-20 rounded-lg border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1 text-xs font-semibold"
+                    />
+                    <span className="text-[11px] text-light-on-surface-variant">
+                      min
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">

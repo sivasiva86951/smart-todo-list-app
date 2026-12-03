@@ -78,9 +78,10 @@ export function App() {
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState<Priority>('medium');
   const [quickCategory, setQuickCategory] = useState<Category>('Work');
-  const [quickReminder, setQuickReminder] = useState<'before_start' | 'all_before' | 'none'>(
-    'before_start'
-  );
+  const [quickReminder, setQuickReminder] = useState<
+    'before_start' | 'custom_minutes' | 'none'
+  >('before_start');
+  const [quickCustomMinutes, setQuickCustomMinutes] = useState<number>(15);
 
   // My Tasks state
   const [searchQuery, setSearchQuery] = useState('');
@@ -259,10 +260,14 @@ export function App() {
               previousDayTime: settings.previousDayTime,
               sameDayEnabled: false,
               sameDayTime: settings.sameDayMorningTime,
-              oneHourBefore: quickReminder === 'all_before',
-              halfHourBefore: quickReminder === 'all_before',
+              oneHourBefore: false,
+              halfHourBefore: false,
               tenMinBefore: true,
               fiveMinBefore: true,
+              customMinutesBefore:
+                quickReminder === 'custom_minutes' && quickCustomMinutes > 0
+                  ? quickCustomMinutes
+                  : undefined,
             },
       completed: false,
       createdAt: new Date().toISOString(),
@@ -724,16 +729,41 @@ export function App() {
                     value={quickReminder}
                     onChange={(e) =>
                       setQuickReminder(
-                        e.target.value as 'before_start' | 'all_before' | 'none'
+                        e.target.value as
+                          | 'before_start'
+                          | 'custom_minutes'
+                          | 'none'
                       )
                     }
                     aria-label="Reminder timing"
                     className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
                   >
                     <option value="before_start">10m &amp; 5m before</option>
-                    <option value="all_before">1h, 30m, 10m &amp; 5m before</option>
+                    <option value="custom_minutes">
+                      10m, 5m + Custom min...
+                    </option>
                     <option value="none">No reminder</option>
                   </select>
+                  {quickReminder === 'custom_minutes' && (
+                    <div className="flex items-center gap-1 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-2 py-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={1440}
+                        value={quickCustomMinutes}
+                        onChange={(e) =>
+                          setQuickCustomMinutes(
+                            Math.max(1, Number(e.target.value) || 15)
+                          )
+                        }
+                        aria-label="Custom minutes before"
+                        className="w-12 bg-transparent text-xs font-semibold outline-none text-center"
+                      />
+                      <span className="font-label text-[11px] text-light-on-surface-variant">
+                        min before
+                      </span>
+                    </div>
+                  )}
                   <button
                     type="submit"
                     className="px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-sm font-semibold transition-colors"

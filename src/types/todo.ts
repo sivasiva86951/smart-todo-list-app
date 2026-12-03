@@ -20,6 +20,7 @@ export interface CustomReminderConfig {
   halfHourBefore?: boolean;
   tenMinBefore?: boolean;
   fiveMinBefore?: boolean;
+  customMinutesBefore?: number;
   exactEnabled?: boolean;
   exactDate?: string; // YYYY-MM-DD
   exactTime?: string; // HH:mm

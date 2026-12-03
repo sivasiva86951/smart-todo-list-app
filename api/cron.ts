@@ -80,6 +80,23 @@ function getDueSlots(todo: SyncedTodo, rec: UserSyncRecord) {
     });
   }
 
+  if (
+    custom?.customMinutesBefore &&
+    custom.customMinutesBefore > 0 &&
+    todo.dueTime
+  ) {
+    const dueUtc = toUtcTimestamp(
+      effectiveDate,
+      todo.dueTime,
+      rec.timezoneOffsetMinutes
+    );
+    slots.push({
+      key: `${todo.id}_cm${custom.customMinutesBefore}_${effectiveDate}_${todo.dueTime}`,
+      label: `${custom.customMinutesBefore} Min Before Reminder`,
+      triggerUtc: dueUtc - custom.customMinutesBefore * 60 * 1000,
+    });
+  }
+
   const prevEnabled = custom
     ? custom.previousDayEnabled
     : todo.reminderTiming === 'previous_day' || todo.reminderTiming === 'both';

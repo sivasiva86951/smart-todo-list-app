@@ -13,6 +13,7 @@ export interface SyncedCustomReminder {
   halfHourBefore?: boolean;
   tenMinBefore?: boolean;
   fiveMinBefore?: boolean;
+  customMinutesBefore?: number;
   exactEnabled?: boolean;
   exactDate?: string;
   exactTime?: string;
