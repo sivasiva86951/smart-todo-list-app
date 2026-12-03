@@ -1,10 +1,6 @@
 export interface ChannelConfig {
   emailEnabled: boolean;
   emailAddress: string;
-  whatsappEnabled: boolean;
-  whatsappNumber: string;
-  smsEnabled: boolean;
-  smsNumber: string;
   webPushEnabled: boolean;
 }
 

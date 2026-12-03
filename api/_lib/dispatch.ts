@@ -7,7 +7,7 @@ export interface NotificationPayload {
 }
 
 export interface ChannelDispatchResult {
-  channel: 'email' | 'whatsapp' | 'sms' | 'webPush';
+  channel: 'email' | 'webPush';
   status: 'sent' | 'skipped' | 'error';
   detail?: string;
 }
@@ -44,9 +44,9 @@ async function sendEmail(
       subject: payload.title,
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:20px;border:1px solid #e2e8f0;border-radius:16px;">
-          <h2 style="color:#4f46e5;margin:0 0 8px;">${payload.title}</h2>
+          <h2 style="color:#780026;margin:0 0 8px;">${payload.title}</h2>
           <p style="color:#334155;font-size:15px;line-height:1.5;margin:0 0 16px;">${payload.body}</p>
-          <p style="color:#94a3b8;font-size:12px;margin:0;">Sent by Remindly To-Do App</p>
+          <p style="color:#94a3b8;font-size:12px;margin:0;">Sent by SmartTodo</p>
         </div>
       `,
     }),
@@ -58,62 +58,6 @@ async function sendEmail(
   }
 
   return { channel: 'email', status: 'sent' };
-}
-
-async function sendTwilioMessage(
-  channel: 'sms' | 'whatsapp',
-  to: string,
-  payload: NotificationPayload
-): Promise<ChannelDispatchResult> {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  const from =
-    channel === 'whatsapp'
-      ? process.env.TWILIO_WHATSAPP_FROM
-      : process.env.TWILIO_SMS_FROM;
-
-  if (!sid || !token || !from) {
-    return {
-      channel,
-      status: 'skipped',
-      detail: `Twilio ${channel.toUpperCase()} env vars not configured`,
-    };
-  }
-
-  const formattedTo =
-    channel === 'whatsapp' && !to.startsWith('whatsapp:')
-      ? `whatsapp:${to}`
-      : to;
-  const formattedFrom =
-    channel === 'whatsapp' && !from.startsWith('whatsapp:')
-      ? `whatsapp:${from}`
-      : from;
-
-  const params = new URLSearchParams({
-    To: formattedTo,
-    From: formattedFrom,
-    Body: `${payload.title}\n${payload.body}`,
-  });
-
-  const auth = Buffer.from(`${sid}:${token}`).toString('base64');
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${auth}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: params.toString(),
-    }
-  );
-
-  if (!res.ok) {
-    const errText = await res.text();
-    return { channel, status: 'error', detail: errText };
-  }
-
-  return { channel, status: 'sent' };
 }
 
 async function sendWebPush(
@@ -166,12 +110,6 @@ export async function dispatchAllChannels(
 
   if (channels.emailEnabled && channels.emailAddress) {
     tasks.push(sendEmail(channels.emailAddress, payload));
-  }
-  if (channels.whatsappEnabled && channels.whatsappNumber) {
-    tasks.push(sendTwilioMessage('whatsapp', channels.whatsappNumber, payload));
-  }
-  if (channels.smsEnabled && channels.smsNumber) {
-    tasks.push(sendTwilioMessage('sms', channels.smsNumber, payload));
   }
   if (channels.webPushEnabled && pushSubscription) {
     tasks.push(sendWebPush(pushSubscription, payload));

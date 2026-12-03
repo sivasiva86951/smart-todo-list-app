@@ -42,10 +42,6 @@ export interface Todo {
 export interface NotificationChannels {
   emailEnabled: boolean;
   emailAddress: string;
-  whatsappEnabled: boolean;
-  whatsappNumber: string;
-  smsEnabled: boolean;
-  smsNumber: string;
   webPushEnabled: boolean;
   autoHighlightGoogleCalendar?: boolean;
 }

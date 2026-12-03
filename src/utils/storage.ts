@@ -16,10 +16,6 @@ const USER_ID_KEY = 'remindly_user_id_v1';
 export const DEFAULT_CHANNELS: NotificationChannels = {
   emailEnabled: false,
   emailAddress: '',
-  whatsappEnabled: false,
-  whatsappNumber: '',
-  smsEnabled: false,
-  smsNumber: '',
   webPushEnabled: false,
   autoHighlightGoogleCalendar: true,
 };

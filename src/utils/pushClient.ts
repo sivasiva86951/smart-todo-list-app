@@ -91,7 +91,7 @@ export async function syncWithBackend(params: {
 }
 
 export interface TestChannelResult {
-  channel: 'email' | 'whatsapp' | 'sms' | 'webPush';
+  channel: 'email' | 'webPush';
   status: 'sent' | 'skipped' | 'error';
   detail?: string;
 }

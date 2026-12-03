@@ -5,9 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Mail,
-  MessageCircle,
   Send,
-  Smartphone,
   Volume2,
   X,
 } from 'lucide-react';
@@ -260,76 +258,6 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({
                     })
                   }
                   placeholder="you@example.com"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                />
-              )}
-            </div>
-
-            {/* WhatsApp */}
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
-              <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  <MessageCircle className="h-4 w-4 text-emerald-500" />
-                  WhatsApp Reminders
-                </label>
-                <input
-                  type="checkbox"
-                  checked={channels.whatsappEnabled}
-                  onChange={(e) =>
-                    onUpdateChannels({
-                      ...channels,
-                      whatsappEnabled: e.target.checked,
-                    })
-                  }
-                  className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                />
-              </div>
-              {channels.whatsappEnabled && (
-                <input
-                  type="tel"
-                  value={channels.whatsappNumber}
-                  onChange={(e) =>
-                    onUpdateChannels({
-                      ...channels,
-                      whatsappNumber: e.target.value,
-                    })
-                  }
-                  placeholder="+919876543210 (include country code)"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                />
-              )}
-            </div>
-
-            {/* SMS */}
-            <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
-              <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  <Smartphone className="h-4 w-4 text-sky-500" />
-                  SMS Reminders
-                </label>
-                <input
-                  type="checkbox"
-                  checked={channels.smsEnabled}
-                  onChange={(e) =>
-                    onUpdateChannels({
-                      ...channels,
-                      smsEnabled: e.target.checked,
-                    })
-                  }
-                  className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                />
-              </div>
-              {channels.smsEnabled && (
-                <input
-                  type="tel"
-                  value={channels.smsNumber}
-                  onChange={(e) =>
-                    onUpdateChannels({
-                      ...channels,
-                      smsNumber: e.target.value,
-                    })
-                  }
-                  placeholder="+919876543210 (include country code)"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                 />
               )}

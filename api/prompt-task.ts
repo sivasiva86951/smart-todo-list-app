@@ -39,10 +39,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       channels: existing?.channels ?? {
         emailEnabled: false,
         emailAddress: '',
-        whatsappEnabled: false,
-        whatsappNumber: '',
-        smsEnabled: false,
-        smsNumber: '',
         webPushEnabled: false,
       },
       pushSubscription: existing?.pushSubscription,

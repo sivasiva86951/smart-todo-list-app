@@ -1042,7 +1042,7 @@ export function App() {
                         Upcoming reminders
                       </h2>
                       <p className="font-body text-xs text-light-on-surface-variant">
-                        Email, WhatsApp, SMS &amp; Web Push queue
+                        Email, Web Push &amp; Windows Notifications queue
                       </p>
                     </div>
                     <span className="font-label text-xs px-2 py-0.5 rounded-full bg-light-secondary/15 text-light-secondary dark:text-dark-secondary tabular-nums">
@@ -1091,7 +1091,7 @@ export function App() {
                     onClick={() => navigateTo('settings')}
                     className="w-full py-2 rounded-lg border border-light-outline-variant/70 text-xs font-semibold hover:bg-light-surface-container-low transition-colors"
                   >
-                    Configure Email / WhatsApp / SMS
+                    Configure Email / Web Push / AI Sync
                   </button>
                 </article>
               </div>

@@ -242,7 +242,7 @@ export const RemindersView: React.FC<{
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <p className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Custom times • Email, WhatsApp, SMS &amp; Web Push
+            Custom times • Email, Web Push &amp; Windows Notifications
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
             Smart reminders
@@ -279,11 +279,11 @@ export const RemindersView: React.FC<{
       </section>
 
       {/* Channel Status Cards */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
             <span className="font-label text-xs font-medium text-light-on-surface-variant">
-              In-App &amp; Push
+              In-App, Web Push &amp; Windows
             </span>
             <span className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary">
               notifications
@@ -312,46 +312,8 @@ export const RemindersView: React.FC<{
             <span className="font-headline text-xl font-semibold">
               {channels.emailEnabled ? 'On' : 'Off'}
             </span>
-            <span className="font-label text-xs text-light-on-surface-variant truncate max-w-[110px]">
+            <span className="font-label text-xs text-light-on-surface-variant truncate max-w-[160px]">
               {channels.emailAddress || 'Not set'}
-            </span>
-          </div>
-        </article>
-
-        <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-4 flex flex-col justify-between gap-2">
-          <div className="flex items-center justify-between">
-            <span className="font-label text-xs font-medium text-light-on-surface-variant">
-              WhatsApp Cloud
-            </span>
-            <span className="material-symbols-outlined text-[18px] text-light-tertiary dark:text-dark-tertiary">
-              chat
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-headline text-xl font-semibold">
-              {channels.whatsappEnabled ? 'On' : 'Off'}
-            </span>
-            <span className="font-label text-xs text-light-on-surface-variant truncate max-w-[110px]">
-              {channels.whatsappNumber || 'Not set'}
-            </span>
-          </div>
-        </article>
-
-        <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-4 flex flex-col justify-between gap-2">
-          <div className="flex items-center justify-between">
-            <span className="font-label text-xs font-medium text-light-on-surface-variant">
-              SMS Gateway
-            </span>
-            <span className="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary">
-              sms
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="font-headline text-xl font-semibold">
-              {channels.smsEnabled ? 'On' : 'Off'}
-            </span>
-            <span className="font-label text-xs text-light-on-surface-variant truncate max-w-[110px]">
-              {channels.smsNumber || 'Not set'}
             </span>
           </div>
         </article>
@@ -876,69 +838,6 @@ export const SettingsView: React.FC<{
           <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-2">
             <label className="flex items-center justify-between cursor-pointer">
               <span className="font-title text-sm font-semibold">
-                WhatsApp Cloud API
-              </span>
-              <input
-                type="checkbox"
-                checked={channels.whatsappEnabled}
-                onChange={(e) =>
-                  onUpdateChannels({
-                    ...channels,
-                    whatsappEnabled: e.target.checked,
-                  })
-                }
-                className="rounded text-light-primary"
-              />
-            </label>
-            {channels.whatsappEnabled && (
-              <input
-                type="tel"
-                value={channels.whatsappNumber}
-                onChange={(e) =>
-                  onUpdateChannels({
-                    ...channels,
-                    whatsappNumber: e.target.value,
-                  })
-                }
-                placeholder="+919876543210"
-                className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant px-3 py-1.5 text-xs"
-              />
-            )}
-          </div>
-
-          <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-2">
-            <label className="flex items-center justify-between cursor-pointer">
-              <span className="font-title text-sm font-semibold">
-                SMS via Twilio
-              </span>
-              <input
-                type="checkbox"
-                checked={channels.smsEnabled}
-                onChange={(e) =>
-                  onUpdateChannels({
-                    ...channels,
-                    smsEnabled: e.target.checked,
-                  })
-                }
-                className="rounded text-light-primary"
-              />
-            </label>
-            {channels.smsEnabled && (
-              <input
-                type="tel"
-                value={channels.smsNumber}
-                onChange={(e) =>
-                  onUpdateChannels({ ...channels, smsNumber: e.target.value })
-                }
-                placeholder="+919876543210"
-                className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant px-3 py-1.5 text-xs"
-              />
-            )}
-          </div>
-
-          <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-2">
-            <label className="flex items-center justify-between cursor-pointer">
-              <span className="font-title text-sm font-semibold">
                 Email Reminders (Resend)
               </span>
               <input
@@ -997,15 +896,33 @@ export const SettingsView: React.FC<{
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            <label className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
-              <span className="font-label font-semibold">Your Sync ID (userId)</span>
+            <div className="flex flex-col gap-1.5 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
+              <div className="flex items-center justify-between">
+                <span className="font-label font-semibold">Your Sync ID (userId)</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateUserId(
+                      typeof crypto !== 'undefined' && crypto.randomUUID
+                        ? crypto.randomUUID().slice(0, 8)
+                        : `user_${Date.now()}`
+                    )
+                  }
+                  className="text-[11px] font-semibold text-light-primary dark:text-dark-primary hover:underline"
+                >
+                  New Random ID
+                </button>
+              </div>
               <input
                 type="text"
                 value={userId}
                 onChange={(e) => onUpdateUserId(e.target.value)}
                 className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1.5 font-mono text-xs"
               />
-            </label>
+              <span className="text-[11px] text-light-on-surface-variant">
+                Every visitor gets their own private Sync ID automatically.
+              </span>
+            </div>
             <div className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
               <span className="font-label font-semibold">Remote MCP URL (Claude / Antigravity)</span>
               <code className="break-all rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2 py-1.5 font-mono text-[11px]">

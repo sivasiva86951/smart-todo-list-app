@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           {
             channel: 'webPush',
             status: 'skipped',
-            detail: 'Enable at least one channel (Email, WhatsApp, SMS, or Web Push) to test.',
+            detail: 'Enable at least one channel (Email or Web Push) to test.',
           },
         ],
       });
