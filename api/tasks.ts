@@ -24,6 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       hasDatabase,
       userId,
       todos: record?.todos || [],
+      categories: record?.categories || null,
       updatedAt: record?.updatedAt || null,
     });
   } catch (err) {

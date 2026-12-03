@@ -41,6 +41,7 @@ export interface UserSyncRecord {
   userId: string;
   timezoneOffsetMinutes: number;
   todos: SyncedTodo[];
+  categories?: string[];
   settings: SyncedSettings;
   channels: ChannelConfig;
   pushSubscription?: unknown;
@@ -121,4 +122,27 @@ export async function getAllUserRecords(): Promise<UserSyncRecord[]> {
     if (rec) records.push(rec);
   }
   return records;
+}
+
+const kvMemory = new Map<string, string>();
+
+export async function kvGet(key: string): Promise<string | null> {
+  if (!hasRedis()) return kvMemory.get(key) || null;
+  return (await redisCommand<string | null>(['GET', key])) || null;
+}
+
+export async function kvSet(key: string, value: string): Promise<void> {
+  if (!hasRedis()) {
+    kvMemory.set(key, value);
+    return;
+  }
+  await redisCommand(['SET', key, value]);
+}
+
+export async function kvDel(key: string): Promise<void> {
+  if (!hasRedis()) {
+    kvMemory.delete(key);
+    return;
+  }
+  await redisCommand(['DEL', key]);
 }

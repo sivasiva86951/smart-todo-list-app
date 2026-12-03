@@ -13,6 +13,38 @@ const THEME_KEY = 'remindly_theme_v1';
 const CHANNELS_KEY = 'remindly_channels_v1';
 const USER_ID_KEY = 'remindly_user_id_v1';
 const CATEGORIES_KEY = 'remindly_categories_v1';
+const SESSION_KEY = 'remindly_session_v1';
+
+export interface AuthSession {
+  token: string;
+  email: string;
+  name: string;
+  provider: 'email' | 'google';
+  expiresAt: number;
+}
+
+export function loadSession(): AuthSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSession;
+    if (!parsed.token || Date.now() >= parsed.expiresAt) {
+      localStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(session: AuthSession): void {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export function clearSession(): void {
+  localStorage.removeItem(SESSION_KEY);
+}
 
 export const DEFAULT_CATEGORIES: string[] = [
   'Work',

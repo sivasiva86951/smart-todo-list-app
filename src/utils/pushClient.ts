@@ -62,6 +62,7 @@ export async function subscribeToWebPush(): Promise<{
 export async function syncWithBackend(params: {
   userId: string;
   todos: Todo[];
+  categories?: string[];
   settings: ReminderSettings;
   channels: NotificationChannels;
   pushSubscription?: PushSubscription | null;
@@ -74,6 +75,7 @@ export async function syncWithBackend(params: {
         userId: params.userId,
         timezoneOffsetMinutes: new Date().getTimezoneOffset(),
         todos: params.todos,
+        categories: params.categories,
         settings: {
           previousDayTime: params.settings.previousDayTime,
           sameDayMorningTime: params.settings.sameDayMorningTime,

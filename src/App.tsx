@@ -18,14 +18,18 @@ import {
 } from './utils/dateUtils';
 import { parseTaskPrompt } from './utils/promptParser';
 import {
+  AuthSession,
+  clearSession,
   getOrCreateUserId,
   loadCategories,
   loadChannels,
+  loadSession,
   loadSettings,
   loadTheme,
   loadTodos,
   saveCategories,
   saveChannels,
+  saveSession,
   saveSettings,
   saveTheme,
   saveTodos,
@@ -37,6 +41,7 @@ import { useReminders } from './hooks/useReminders';
 import { TaskModal } from './components/TaskModal';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { SmartyMessage, SmartyModal } from './components/SmartyModal';
+import { AuthModal } from './components/AuthModal';
 import { runSmartyCommand } from './utils/smartyAgent';
 import { playReminderChime } from './utils/sound';
 import {
@@ -66,7 +71,12 @@ export function App() {
   );
   const [pushSubscription, setPushSubscription] =
     useState<PushSubscription | null>(null);
-  const [userId, setUserId] = useState<string>(() => getOrCreateUserId());
+  const [session, setSession] = useState<AuthSession | null>(() => loadSession());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [userId, setUserId] = useState<string>(() => {
+    const s = loadSession();
+    return s ? s.email : getOrCreateUserId();
+  });
   const [categories, setCategories] = useState<string[]>(() => loadCategories());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
 
@@ -167,20 +177,41 @@ export function App() {
     saveChannels(next);
   };
 
+  // Verify stored session with backend expiry on startup
+  useEffect(() => {
+    if (!session) return;
+    fetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'verify', token: session.token }),
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          clearSession();
+          setSession(null);
+          showToast('Session expired — please sign in again');
+        }
+      })
+      .catch(() => {
+        // Offline: keep local session until next online check
+      });
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       syncWithBackend({
         userId,
         todos,
+        categories,
         settings,
         channels,
         pushSubscription,
       });
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [userId, todos, settings, channels, pushSubscription]);
+  }, [userId, todos, categories, settings, channels, pushSubscription]);
 
-  // Pull tasks created externally by Claude / ChatGPT / Antigravity MCP
+  // Pull tasks & categories created on other devices or by AI platforms
   useEffect(() => {
     let cancelled = false;
     const pullRemoteTasks = async () => {
@@ -189,9 +220,19 @@ export function App() {
           `/api/tasks?userId=${encodeURIComponent(userId)}`
         );
         if (!res.ok) return;
-        const data = (await res.json()) as { todos?: Todo[] };
-        if (cancelled || !Array.isArray(data.todos) || data.todos.length === 0)
-          return;
+        const data = (await res.json()) as {
+          todos?: Todo[];
+          categories?: string[];
+        };
+        if (cancelled) return;
+        if (Array.isArray(data.categories) && data.categories.length > 0) {
+          setCategories((prev) => {
+            const merged = Array.from(new Set([...prev, ...data.categories!]));
+            if (merged.length !== prev.length) saveCategories(merged);
+            return merged;
+          });
+        }
+        if (!Array.isArray(data.todos) || data.todos.length === 0) return;
         setTodos((prev) => {
           const existingIds = new Set(prev.map((t) => t.id));
           const incoming = data.todos!.filter((t) => !existingIds.has(t.id));
@@ -1014,29 +1055,51 @@ export function App() {
 
         {/* User Footer */}
         <div className="pt-4 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center font-headline text-xs font-bold shrink-0">
-              ST
+          <button
+            type="button"
+            onClick={() => setIsAuthModalOpen(true)}
+            className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-85 transition-opacity"
+          >
+            <div className="w-9 h-9 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-headline text-xs font-bold shrink-0">
+              {session ? session.name.slice(0, 2).toUpperCase() : 'ST'}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-title text-sm font-semibold truncate">
-                SmartTodo User
+                {session ? session.name : 'Sign in to sync'}
               </span>
               <span className="font-body text-xs text-light-on-surface-variant truncate">
-                {channels.emailAddress || 'Local + Vercel Sync'}
+                {session ? session.email : 'Google or Email'}
               </span>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigateTo('settings')}
-            aria-label="Settings"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-light-on-surface-variant hover:bg-light-surface-container"
-          >
-            <span className="material-symbols-outlined text-[18px]">
-              more_vert
-            </span>
           </button>
+          {session ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch('/api/auth', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ action: 'logout', token: session.token }),
+                }).catch(() => {});
+                clearSession();
+                setSession(null);
+                showToast('Signed out');
+              }}
+              title="Sign out"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container/30"
+            >
+              <span className="material-symbols-outlined text-[18px]">logout</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAuthModalOpen(true)}
+              title="Sign in"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-light-primary dark:text-dark-primary hover:bg-light-primary/10"
+            >
+              <span className="material-symbols-outlined text-[18px]">login</span>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -2072,6 +2135,40 @@ export function App() {
         onStartVoiceCommand={startVoiceCommand}
         onToggleWakeWord={() => setWakeWordEnabled((v) => !v)}
         onToggleVoiceReply={() => setVoiceReplyEnabled((v) => !v)}
+      />
+
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={async (nextSession) => {
+          saveSession(nextSession);
+          setSession(nextSession);
+          setUserId(nextSession.email);
+          saveUserId(nextSession.email);
+          // Immediately pull existing tasks/categories for this email across devices
+          try {
+            const res = await fetch(
+              `/api/tasks?userId=${encodeURIComponent(nextSession.email)}`
+            );
+            if (res.ok) {
+              const data = (await res.json()) as {
+                todos?: Todo[];
+                categories?: string[];
+              };
+              if (Array.isArray(data.todos) && data.todos.length > 0) {
+                setTodos(data.todos);
+                saveTodos(data.todos);
+              }
+              if (Array.isArray(data.categories) && data.categories.length > 0) {
+                setCategories(data.categories);
+                saveCategories(data.categories);
+              }
+            }
+          } catch {
+            // Ignore
+          }
+          showToast(`Signed in as ${nextSession.email}`);
+        }}
       />
 
       <TaskModal

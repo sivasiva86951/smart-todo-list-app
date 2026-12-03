@@ -17,6 +17,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       userId: body.userId,
       timezoneOffsetMinutes: body.timezoneOffsetMinutes ?? 0,
       todos: body.todos ?? existing?.todos ?? [],
+      categories: body.categories ?? existing?.categories,
       settings: body.settings ??
         existing?.settings ?? {
           previousDayTime: '18:00',
