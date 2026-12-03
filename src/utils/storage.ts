@@ -21,6 +21,7 @@ export const DEFAULT_CHANNELS: NotificationChannels = {
   smsEnabled: false,
   smsNumber: '',
   webPushEnabled: false,
+  autoHighlightGoogleCalendar: true,
 };
 
 export const DEFAULT_SETTINGS: ReminderSettings = {

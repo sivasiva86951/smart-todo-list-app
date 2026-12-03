@@ -47,6 +47,7 @@ export interface NotificationChannels {
   smsEnabled: boolean;
   smsNumber: string;
   webPushEnabled: boolean;
+  autoHighlightGoogleCalendar?: boolean;
 }
 
 export interface ReminderSettings {

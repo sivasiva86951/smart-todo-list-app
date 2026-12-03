@@ -20,6 +20,11 @@ import {
   subscribeToWebPush,
   TestChannelResult,
 } from '../utils/pushClient';
+import {
+  connectGoogleCalendar,
+  hasGoogleClientId,
+  isGoogleCalendarConnected,
+} from '../utils/googleCalendar';
 
 /* ===================== CALENDAR VIEW ===================== */
 export const CalendarView: React.FC<{
@@ -689,6 +694,7 @@ export const SettingsView: React.FC<{
   onSendLocalTest,
 }) => {
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+  const [gcalMsg, setGcalMsg] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [results, setResults] = useState<TestChannelResult[] | null>(null);
 
@@ -824,6 +830,44 @@ export const SettingsView: React.FC<{
           <h2 className="font-headline text-lg font-semibold">
             Background reminder channels
           </h2>
+
+          <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="font-title text-sm font-semibold">
+                  Google Calendar Highlight
+                </span>
+                <p className="text-[11px] text-light-on-surface-variant">
+                  {isGoogleCalendarConnected()
+                    ? 'Connected — new tasks auto-highlight on Google Calendar'
+                    : hasGoogleClientId()
+                      ? 'Connect once to auto-highlight every new task'
+                      : 'Uses 1-click Google Calendar highlight button on new tasks'}
+                </p>
+              </div>
+              {hasGoogleClientId() && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await connectGoogleCalendar();
+                    setGcalMsg(
+                      res.ok
+                        ? 'Google Calendar connected!'
+                        : res.error || 'Failed to connect'
+                    );
+                  }}
+                  className="px-3 py-1 rounded-lg bg-light-primary text-light-on-primary text-xs font-semibold"
+                >
+                  {isGoogleCalendarConnected() ? 'Connected' : 'Connect'}
+                </button>
+              )}
+            </div>
+            {gcalMsg && (
+              <p className="text-xs font-medium text-light-primary dark:text-dark-primary">
+                {gcalMsg}
+              </p>
+            )}
+          </div>
 
           <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-2">
             <label className="flex items-center justify-between cursor-pointer">

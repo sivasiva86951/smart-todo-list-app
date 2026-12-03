@@ -30,6 +30,7 @@ import {
   saveTodos,
 } from './utils/storage';
 import { syncWithBackend } from './utils/pushClient';
+import { highlightTaskInGoogleCalendar } from './utils/googleCalendar';
 import { useReminders } from './hooks/useReminders';
 import { TaskModal } from './components/TaskModal';
 import { NotificationDrawer } from './components/NotificationDrawer';
@@ -94,12 +95,15 @@ export function App() {
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastCalendarUrl, setToastCalendarUrl] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, calendarUrl?: string) => {
     setToastMsg(msg);
+    setToastCalendarUrl(calendarUrl || null);
     window.setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 2600);
+      setToastCalendarUrl((prev) => (calendarUrl && prev === calendarUrl ? null : prev));
+    }, 5000);
   };
 
   useEffect(() => {
@@ -151,6 +155,18 @@ export function App() {
 
   const todayISO = getTodayISO();
 
+  const triggerGoogleCalendarHighlight = async (
+    todo: Todo,
+    baseMessage: string
+  ) => {
+    const res = await highlightTaskInGoogleCalendar(todo);
+    if (res.syncedViaApi) {
+      showToast(`${baseMessage} • Highlighted on Google Calendar!`);
+    } else {
+      showToast(baseMessage, res.calendarUrl);
+    }
+  };
+
   const handleSaveTask = (
     data: Omit<Todo, 'id' | 'createdAt' | 'completed'>
   ) => {
@@ -173,7 +189,7 @@ export function App() {
       };
       handleUpdateTodos((prev) => [newTodo, ...prev]);
       setSelectedTaskId(id);
-      showToast('Task created');
+      void triggerGoogleCalendarHighlight(newTodo, 'Task created');
     }
   };
 
@@ -222,7 +238,8 @@ export function App() {
     handleUpdateTodos((prev) => [newTodo, ...prev]);
     setSelectedTaskId(id);
     setQuickTitle('');
-    showToast(
+    void triggerGoogleCalendarHighlight(
+      newTodo,
       useParsedTime
         ? `Scheduled "${parsed.title}" (${formatTime12h(parsed.dueTime!)}) with 1h & 30m alerts`
         : 'Task added with smart reminder'
@@ -1459,6 +1476,16 @@ export function App() {
           <span className="font-body text-sm">
             {latestToast ? `Reminder: ${latestToast.title}` : toastMsg}
           </span>
+          {!latestToast && toastCalendarUrl && (
+            <a
+              href={toastCalendarUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 rounded-md bg-light-primary dark:bg-dark-primary px-2.5 py-1 text-xs font-semibold text-light-on-primary dark:text-dark-on-primary"
+            >
+              Highlight in Google Calendar
+            </a>
+          )}
           {latestToast && (
             <button
               type="button"
