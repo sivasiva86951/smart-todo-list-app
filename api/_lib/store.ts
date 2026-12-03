@@ -52,15 +52,21 @@ export interface UserSyncRecord {
 const memoryStore = new Map<string, UserSyncRecord>();
 const INDEX_KEY = 'remindly:user_ids';
 
+function getRedisConfig(): { url?: string; token?: string } {
+  return {
+    url: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
+    token:
+      process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN,
+  };
+}
+
 function hasRedis(): boolean {
-  return Boolean(
-    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-  );
+  const { url, token } = getRedisConfig();
+  return Boolean(url && token);
 }
 
 async function redisCommand<T = unknown>(command: unknown[]): Promise<T | null> {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const { url, token } = getRedisConfig();
   if (!url || !token) return null;
 
   const res = await fetch(url, {

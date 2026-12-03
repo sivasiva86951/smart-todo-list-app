@@ -14,8 +14,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const userId = String(req.query.userId || 'default_user');
   try {
     const record = await getUserRecord(userId);
+    const hasDatabase = Boolean(
+      (process.env.UPSTASH_REDIS_REST_URL &&
+        process.env.UPSTASH_REDIS_REST_TOKEN) ||
+        (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN)
+    );
     return res.status(200).json({
       ok: true,
+      hasDatabase,
       userId,
       todos: record?.todos || [],
       updatedAt: record?.updatedAt || null,
