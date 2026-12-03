@@ -40,12 +40,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [category, setCategory] = useState<Category>('Work');
   const [dailyRepeat, setDailyRepeat] = useState(false);
   const [reminderTiming, setReminderTiming] =
-    useState<ReminderTiming>('same_day_before_9am');
+    useState<ReminderTiming>('custom');
 
   const [customReminder, setCustomReminder] = useState<CustomReminderConfig>({
     previousDayEnabled: false,
     previousDayTime: settings.previousDayTime,
-    sameDayEnabled: true,
+    sameDayEnabled: false,
     sameDayTime: settings.sameDayMorningTime,
     oneHourBefore: false,
     halfHourBefore: false,
@@ -92,11 +92,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setPriority('medium');
       setCategory('Work');
       setDailyRepeat(false);
-      setReminderTiming('same_day_before_9am');
+      setReminderTiming('custom');
       setCustomReminder({
         previousDayEnabled: false,
         previousDayTime: settings.previousDayTime,
-        sameDayEnabled: true,
+        sameDayEnabled: false,
         sameDayTime: settings.sameDayMorningTime,
         oneHourBefore: false,
         halfHourBefore: false,
@@ -182,16 +182,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   };
 
   const presets: { value: ReminderTiming; label: string }[] = [
-    {
-      value: 'same_day_before_9am',
-      label: `Same Day (${formatTime12h(settings.sameDayMorningTime)})`,
-    },
-    {
-      value: 'previous_day',
-      label: `Day Before (${formatTime12h(settings.previousDayTime)})`,
-    },
-    { value: 'both', label: 'Both' },
-    { value: 'custom', label: 'Custom Times' },
+    { value: 'custom', label: '10m & 5m Before (Default)' },
     { value: 'none', label: 'Off' },
   ];
 

@@ -78,9 +78,9 @@ export function App() {
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState<Priority>('medium');
   const [quickCategory, setQuickCategory] = useState<Category>('Work');
-  const [quickReminder, setQuickReminder] = useState<
-    'same_day_before_9am' | 'previous_day' | 'both'
-  >('same_day_before_9am');
+  const [quickReminder, setQuickReminder] = useState<'before_start' | 'all_before' | 'none'>(
+    'before_start'
+  );
 
   // My Tasks state
   const [searchQuery, setSearchQuery] = useState('');
@@ -241,7 +241,6 @@ export function App() {
         ? crypto.randomUUID()
         : `todo_${Date.now()}`;
 
-    const useParsedTime = Boolean(parsed.dueTime);
     const newTodo: Todo = {
       id,
       title: parsed.title,
@@ -251,21 +250,20 @@ export function App() {
       category:
         selectedCategory === 'All' ? quickCategory : selectedCategory,
       dailyRepeat: parsed.dailyRepeat,
-      reminderTiming: useParsedTime ? 'custom' : quickReminder,
-      customReminder: useParsedTime
-        ? {
-            ...parsed.customReminder,
-            previousDayEnabled: quickReminder === 'previous_day' || quickReminder === 'both',
-            sameDayEnabled: quickReminder === 'both',
-          }
-        : {
-            previousDayEnabled:
-              quickReminder === 'previous_day' || quickReminder === 'both',
-            previousDayTime: settings.previousDayTime,
-            sameDayEnabled:
-              quickReminder === 'same_day_before_9am' || quickReminder === 'both',
-            sameDayTime: settings.sameDayMorningTime,
-          },
+      reminderTiming: quickReminder === 'none' ? 'none' : 'custom',
+      customReminder:
+        quickReminder === 'none'
+          ? undefined
+          : {
+              previousDayEnabled: false,
+              previousDayTime: settings.previousDayTime,
+              sameDayEnabled: false,
+              sameDayTime: settings.sameDayMorningTime,
+              oneHourBefore: quickReminder === 'all_before',
+              halfHourBefore: quickReminder === 'all_before',
+              tenMinBefore: true,
+              fiveMinBefore: true,
+            },
       completed: false,
       createdAt: new Date().toISOString(),
     };
@@ -274,9 +272,9 @@ export function App() {
     setQuickTitle('');
     void triggerGoogleCalendarHighlight(
       newTodo,
-      useParsedTime
-        ? `Scheduled "${parsed.title}" (${formatTime12h(parsed.dueTime!)}) with 1h & 30m alerts`
-        : 'Task added with smart reminder'
+      parsed.dueTime
+        ? `Scheduled "${parsed.title}" (${formatTime12h(parsed.dueTime)}) with 10m & 5m alerts`
+        : 'Task added'
     );
   };
 
@@ -726,22 +724,15 @@ export function App() {
                     value={quickReminder}
                     onChange={(e) =>
                       setQuickReminder(
-                        e.target.value as
-                          | 'same_day_before_9am'
-                          | 'previous_day'
-                          | 'both'
+                        e.target.value as 'before_start' | 'all_before' | 'none'
                       )
                     }
                     aria-label="Reminder timing"
                     className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
                   >
-                    <option value="same_day_before_9am">
-                      Same day ({formatTime12h(settings.sameDayMorningTime)})
-                    </option>
-                    <option value="previous_day">
-                      Day before ({formatTime12h(settings.previousDayTime)})
-                    </option>
-                    <option value="both">Both reminders</option>
+                    <option value="before_start">10m &amp; 5m before</option>
+                    <option value="all_before">1h, 30m, 10m &amp; 5m before</option>
+                    <option value="none">No reminder</option>
                   </select>
                   <button
                     type="submit"
@@ -763,8 +754,8 @@ export function App() {
                     <>
                       <span>•</span>
                       <span>
-                        {formatTime12h(parsedPromptPreview.dueTime)} (1h &amp;
-                        30m before alerts)
+                        {formatTime12h(parsedPromptPreview.dueTime)} (10m &amp;
+                        5m before alerts)
                       </span>
                     </>
                   )}

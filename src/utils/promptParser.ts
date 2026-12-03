@@ -143,10 +143,10 @@ export function parseTaskPrompt(
   const customReminder: CustomReminderConfig = {
     previousDayEnabled: false,
     previousDayTime: settings.previousDayTime,
-    sameDayEnabled: !dueTime,
+    sameDayEnabled: false,
     sameDayTime: settings.sameDayMorningTime,
-    oneHourBefore: Boolean(dueTime),
-    halfHourBefore: Boolean(dueTime),
+    oneHourBefore: false,
+    halfHourBefore: false,
     tenMinBefore: Boolean(dueTime),
     fiveMinBefore: Boolean(dueTime),
   };
