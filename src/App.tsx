@@ -19,10 +19,12 @@ import {
 import { parseTaskPrompt } from './utils/promptParser';
 import {
   getOrCreateUserId,
+  loadCategories,
   loadChannels,
   loadSettings,
   loadTheme,
   loadTodos,
+  saveCategories,
   saveChannels,
   saveSettings,
   saveTheme,
@@ -62,6 +64,7 @@ export function App() {
   const [pushSubscription, setPushSubscription] =
     useState<PushSubscription | null>(null);
   const [userId, setUserId] = useState<string>(() => getOrCreateUserId());
+  const [categories, setCategories] = useState<string[]>(() => loadCategories());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
 
   const [page, setPage] = useState<PageRoute>('dashboard');
@@ -310,6 +313,28 @@ export function App() {
     handleUpdateTodos((prev) => prev.filter((t) => t.id !== id));
     if (selectedTaskId === id) setSelectedTaskId(null);
     showToast('Task deleted');
+  };
+
+  const handleAddCategory = (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    if (categories.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+      showToast(`"${clean}" already exists`);
+      return;
+    }
+    const next = [...categories, clean];
+    setCategories(next);
+    saveCategories(next);
+    showToast(`Added category "${clean}"`);
+  };
+
+  const handleDeleteCategory = (name: string) => {
+    if (categories.length <= 1) return;
+    const next = categories.filter((c) => c !== name);
+    setCategories(next);
+    saveCategories(next);
+    if (selectedCategory === name) setSelectedCategory('All');
+    showToast(`Removed category "${name}"`);
   };
 
   // KPIs
@@ -583,43 +608,35 @@ export function App() {
               Categories
             </span>
             <div className="flex flex-col gap-1">
-              {(
-                [
-                  { name: 'Work', dot: 'bg-light-primary dark:bg-dark-primary' },
-                  {
-                    name: 'Personal',
-                    dot: 'bg-light-secondary dark:bg-dark-secondary',
-                  },
-                  {
-                    name: 'Health',
-                    dot: 'bg-light-tertiary dark:bg-dark-tertiary',
-                  },
-                ] as { name: Category; dot: string }[]
-              ).map((cat) => (
-                <button
-                  key={cat.name}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(
-                      selectedCategory === cat.name ? 'All' : cat.name
-                    );
-                    navigateTo('tasks');
-                  }}
-                  className="flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-xs transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
-                    <span>{cat.name}</span>
-                  </span>
-                  <span className="font-label text-xs tabular-nums text-light-on-surface-variant">
-                    {
-                      todos.filter(
-                        (t) => !t.completed && t.category === cat.name
-                      ).length
-                    }
-                  </span>
-                </button>
-              ))}
+              {categories.slice(0, 5).map((cat, idx) => {
+                const dot =
+                  idx % 3 === 0
+                    ? 'bg-light-primary dark:bg-dark-primary'
+                    : idx % 3 === 1
+                      ? 'bg-light-secondary dark:bg-dark-secondary'
+                      : 'bg-light-tertiary dark:bg-dark-tertiary';
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory(
+                        selectedCategory === cat ? 'All' : cat
+                      );
+                      navigateTo('tasks');
+                    }}
+                    className="flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-xs transition-colors"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} />
+                      <span className="truncate">{cat}</span>
+                    </span>
+                    <span className="font-label text-xs tabular-nums text-light-on-surface-variant">
+                      {todos.filter((t) => !t.completed && t.category === cat).length}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -720,11 +737,11 @@ export function App() {
                     aria-label="Category"
                     className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
                   >
-                    <option value="Work">Work</option>
-                    <option value="Personal">Personal</option>
-                    <option value="Health">Health</option>
-                    <option value="Errands">Errands</option>
-                    <option value="Other">Other</option>
+                    {categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
                   </select>
                   <select
                     value={quickPriority}
@@ -1238,9 +1255,7 @@ export function App() {
                 <span className="font-label text-[11px] font-semibold text-light-on-surface-variant mr-1 shrink-0">
                   Category:
                 </span>
-                {(
-                  ['All', 'Work', 'Personal', 'Health', 'Errands', 'Other'] as const
-                ).map((cat) => (
+                {(['All', ...categories] as const).map((cat) => (
                   <button
                     key={cat}
                     type="button"
@@ -1406,11 +1421,11 @@ export function App() {
                           aria-label="Change task category"
                           className="rounded-md border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2 py-1 font-title text-xs font-semibold outline-none focus:border-light-primary"
                         >
-                          <option value="Work">Work</option>
-                          <option value="Personal">Personal</option>
-                          <option value="Health">Health</option>
-                          <option value="Errands">Errands</option>
-                          <option value="Other">Other</option>
+                          {categories.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -1506,11 +1521,16 @@ export function App() {
           />
         )}
 
-        {page === 'analytics' && <AnalyticsView todos={todos} />}
+        {page === 'analytics' && (
+          <AnalyticsView todos={todos} categories={categories} />
+        )}
 
         {page === 'categories' && (
           <CategoriesView
             todos={todos}
+            categories={categories}
+            onAddCategory={handleAddCategory}
+            onDeleteCategory={handleDeleteCategory}
             onSelectCategory={(cat) => {
               setSelectedCategory(cat);
               navigateTo('tasks');
@@ -1649,6 +1669,7 @@ export function App() {
         isOpen={isTaskModalOpen}
         editingTodo={editingTodo}
         settings={settings}
+        categories={categories}
         onClose={() => {
           setIsTaskModalOpen(false);
           setEditingTodo(null);

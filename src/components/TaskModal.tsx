@@ -17,17 +17,18 @@ interface TaskModalProps {
   isOpen: boolean;
   editingTodo: Todo | null;
   settings: ReminderSettings;
+  categories: string[];
   onClose: () => void;
   onSave: (data: Omit<Todo, 'id' | 'createdAt' | 'completed'>) => void;
 }
 
-const CATEGORIES: Category[] = ['Work', 'Personal', 'Health', 'Errands', 'Other'];
 const PRIORITIES: Priority[] = ['low', 'medium', 'high'];
 
 export const TaskModal: React.FC<TaskModalProps> = ({
   isOpen,
   editingTodo,
   settings,
+  categories,
   onClose,
   onSave,
 }) => {
@@ -332,7 +333,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 onChange={(e) => setCategory(e.target.value as Category)}
                 className="w-full rounded-xl border border-light-outline-variant/70 dark:border-dark-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-3.5 py-2.5 text-sm font-medium outline-none focus:border-light-primary"
               >
-                {CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Category,
   NotificationChannels,
@@ -42,7 +42,6 @@ export const CalendarView: React.FC<{
   const todayISO = getTodayISO();
 
   const firstDay = new Date(year, month, 1);
-  // Monday = 0 ... Sunday = 6
   const startOffset = (firstDay.getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -61,7 +60,7 @@ export const CalendarView: React.FC<{
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <p className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Schedule &amp; smart reminder planner
+            Monthly schedule
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight text-light-on-surface dark:text-dark-on-surface">
             {monthLabel}
@@ -164,10 +163,10 @@ export const CalendarView: React.FC<{
           <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 p-5 flex flex-col gap-4">
             <header className="flex items-center justify-between">
               <h2 className="font-headline text-lg font-semibold">
-                Agenda • {formatDueDateLabel(selectedDate)}
+                {formatDueDateLabel(selectedDate)}
               </h2>
               <span className="font-label text-xs font-medium text-light-primary dark:text-dark-primary">
-                {selectedTasks.length} scheduled
+                {selectedTasks.length} tasks
               </span>
             </header>
             {selectedTasks.length === 0 ? (
@@ -227,6 +226,9 @@ export const RemindersView: React.FC<{
   onNewTask,
   onOpenSettings,
 }) => {
+  const [showAllQueue, setShowAllQueue] = useState(false);
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
+
   const scheduledSlots = todos
     .filter((t) => !t.completed && t.reminderTiming !== 'none')
     .flatMap((t) =>
@@ -237,15 +239,22 @@ export const RemindersView: React.FC<{
     )
     .sort((a, b) => a.slot.triggerAt.getTime() - b.slot.triggerAt.getTime());
 
+  const visibleQueue = showAllQueue
+    ? scheduledSlots
+    : scheduledSlots.slice(0, 5);
+  const visibleAlerts = showAllAlerts
+    ? activeReminders
+    : activeReminders.slice(0, 5);
+
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <p className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Custom times • Email, Web Push &amp; Windows Notifications
+            Upcoming &amp; active task alerts
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
-            Smart reminders
+            Reminders
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -256,7 +265,7 @@ export const RemindersView: React.FC<{
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/80 font-label text-sm font-semibold"
             >
               <span className="material-symbols-outlined text-[18px]">done_all</span>
-              <span>Mark all read</span>
+              <span>Clear all</span>
             </button>
           )}
           <button
@@ -265,7 +274,7 @@ export const RemindersView: React.FC<{
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/80 font-label text-sm font-semibold"
           >
             <span className="material-symbols-outlined text-[18px]">tune</span>
-            <span>Configure channels</span>
+            <span>Settings</span>
           </button>
           <button
             type="button"
@@ -273,7 +282,7 @@ export const RemindersView: React.FC<{
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-sm font-semibold"
           >
             <span className="material-symbols-outlined text-[18px]">add_alert</span>
-            <span>New reminder</span>
+            <span>New task</span>
           </button>
         </div>
       </section>
@@ -283,7 +292,7 @@ export const RemindersView: React.FC<{
         <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-4 flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between">
             <span className="font-label text-xs font-medium text-light-on-surface-variant">
-              In-App, Web Push &amp; Windows
+              Browser &amp; Windows Alerts
             </span>
             <span className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary">
               notifications
@@ -294,7 +303,7 @@ export const RemindersView: React.FC<{
               {scheduledSlots.length}
             </span>
             <span className="font-label text-xs text-light-tertiary dark:text-dark-tertiary">
-              {permissionState === 'granted' ? 'Active' : 'Click Settings'}
+              {permissionState === 'granted' ? 'Active' : 'Enable in Settings'}
             </span>
           </div>
         </article>
@@ -312,7 +321,7 @@ export const RemindersView: React.FC<{
             <span className="font-headline text-xl font-semibold">
               {channels.emailEnabled ? 'On' : 'Off'}
             </span>
-            <span className="font-label text-xs text-light-on-surface-variant truncate max-w-[160px]">
+            <span className="font-label text-xs text-light-on-surface-variant truncate max-w-[180px]">
               {channels.emailAddress || 'Not set'}
             </span>
           </div>
@@ -326,43 +335,54 @@ export const RemindersView: React.FC<{
             <h2 className="font-headline text-lg font-semibold">
               Scheduled reminder queue
             </h2>
-            <span className="font-label text-xs text-light-on-surface-variant">
-              Auto-cancels on completion
+            <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
+              {scheduledSlots.length} total
             </span>
           </header>
 
           {scheduledSlots.length === 0 ? (
             <p className="text-sm text-light-on-surface-variant py-8 text-center">
-              No reminders scheduled yet. Create a task to add one.
+              No reminders scheduled yet.
             </p>
           ) : (
-            <div className="flex flex-col gap-3">
-              {scheduledSlots.map(({ todo, slot }) => (
-                <div
-                  key={slot.key}
-                  className="p-3.5 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/50 flex flex-col gap-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-title text-sm font-semibold">
+            <>
+              <div className="flex flex-col gap-2.5">
+                {visibleQueue.map(({ todo, slot }) => (
+                  <div
+                    key={slot.key}
+                    className="p-3.5 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/50 flex items-start justify-between gap-2"
+                  >
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="font-title text-sm font-semibold truncate">
                         {todo.title}
                       </span>
                       <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
-                        {slot.label} • Due {formatDueDateLabel(todo.dueDate)}
+                        {slot.label} • {formatDueDateLabel(todo.dueDate)}
                       </span>
                     </div>
                     <a
                       href={getGoogleCalendarUrl(todo)}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-2.5 py-1 rounded-full bg-light-primary/10 text-light-primary dark:text-dark-primary font-label text-xs font-semibold hover:bg-light-primary/20"
+                      className="shrink-0 px-2.5 py-1 rounded-full bg-light-primary/10 text-light-primary dark:text-dark-primary font-label text-xs font-semibold hover:bg-light-primary/20"
                     >
                       + Google Calendar
                     </a>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+              {scheduledSlots.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllQueue((v) => !v)}
+                  className="w-full py-2 rounded-lg border border-light-outline-variant/70 font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:bg-light-surface-container-low transition-colors"
+                >
+                  {showAllQueue
+                    ? 'View less'
+                    : `View more (${scheduledSlots.length - 5} more)`}
+                </button>
+              )}
+            </>
           )}
         </article>
 
@@ -372,7 +392,7 @@ export const RemindersView: React.FC<{
             <h2 className="font-headline text-lg font-semibold">
               Triggered alerts
             </h2>
-            <span className="font-label text-xs text-light-secondary dark:text-dark-secondary">
+            <span className="font-label text-xs text-light-secondary dark:text-dark-secondary tabular-nums">
               {activeReminders.length} unread
             </span>
           </header>
@@ -382,30 +402,43 @@ export const RemindersView: React.FC<{
               All caught up! No unread alerts.
             </p>
           ) : (
-            <ul className="flex flex-col gap-2.5">
-              {activeReminders.map((rem) => (
-                <li
-                  key={rem.key}
-                  className="flex items-start justify-between gap-2 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container"
-                >
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-title text-sm font-semibold">
-                      {rem.title}
-                    </span>
-                    <span className="font-label text-xs text-light-on-surface-variant">
-                      Due {formatDueDateLabel(rem.dueDate)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onDismissReminder(rem.key)}
-                    className="text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline"
+            <>
+              <ul className="flex flex-col gap-2.5">
+                {visibleAlerts.map((rem) => (
+                  <li
+                    key={rem.key}
+                    className="flex items-start justify-between gap-2 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container"
                   >
-                    Dismiss
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="font-title text-sm font-semibold truncate">
+                        {rem.title}
+                      </span>
+                      <span className="font-label text-xs text-light-on-surface-variant">
+                        Due {formatDueDateLabel(rem.dueDate)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onDismissReminder(rem.key)}
+                      className="shrink-0 text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline"
+                    >
+                      Dismiss
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {activeReminders.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllAlerts((v) => !v)}
+                  className="w-full py-2 rounded-lg border border-light-outline-variant/70 font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:bg-light-surface-container-low transition-colors"
+                >
+                  {showAllAlerts
+                    ? 'View less'
+                    : `View more (${activeReminders.length - 5} more)`}
+                </button>
+              )}
+            </>
           )}
         </article>
       </section>
@@ -414,24 +447,134 @@ export const RemindersView: React.FC<{
 };
 
 /* ===================== ANALYTICS VIEW ===================== */
-export const AnalyticsView: React.FC<{ todos: Todo[] }> = ({ todos }) => {
-  const total = todos.length;
-  const completed = todos.filter((t) => t.completed).length;
+export const AnalyticsView: React.FC<{
+  todos: Todo[];
+  categories: string[];
+}> = ({ todos, categories }) => {
+  const [datePreset, setDatePreset] = useState<
+    'all' | 'today' | 'week' | 'month' | 'custom'
+  >('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showAllReport, setShowAllReport] = useState(false);
+
+  const todayISO = getTodayISO();
+
+  const filteredTodos = useMemo(() => {
+    const now = new Date();
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const weekStartISO = toLocalISODate(weekStart);
+    const monthPrefix = todayISO.slice(0, 7);
+
+    return todos
+      .filter((t) => {
+        if (datePreset === 'today') return t.dueDate === todayISO;
+        if (datePreset === 'week')
+          return t.dueDate >= weekStartISO && t.dueDate <= todayISO;
+        if (datePreset === 'month') return t.dueDate.startsWith(monthPrefix);
+        if (datePreset === 'custom') {
+          if (fromDate && t.dueDate < fromDate) return false;
+          if (toDate && t.dueDate > toDate) return false;
+        }
+        return true;
+      })
+      .filter((t) => {
+        if (!searchQuery.trim()) return true;
+        const q = searchQuery.toLowerCase();
+        return (
+          t.title.toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q) ||
+          t.priority.toLowerCase().includes(q)
+        );
+      });
+  }, [todos, datePreset, fromDate, toDate, searchQuery, todayISO]);
+
+  const total = filteredTodos.length;
+  const completed = filteredTodos.filter((t) => t.completed).length;
   const pending = total - completed;
-  const overdue = todos.filter((t) => isOverdue(t)).length;
+  const overdue = filteredTodos.filter((t) => isOverdue(t)).length;
   const rate = total === 0 ? 0 : Math.round((completed / total) * 100);
 
-  const categories: Category[] = ['Work', 'Personal', 'Health', 'Errands', 'Other'];
+  const visibleReport = showAllReport
+    ? filteredTodos
+    : filteredTodos.slice(0, 5);
 
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-1">
         <p className="font-label text-xs font-medium text-light-on-surface-variant">
-          Completion metrics &amp; category breakdown
+          Filter reports by date range or keyword
         </p>
         <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
-          Productivity analytics
+          Analytics &amp; Reports
         </h1>
+      </section>
+
+      {/* Date & Search Filter Bar */}
+      <section className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-4 flex flex-col gap-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="relative flex-1 flex items-center">
+            <span className="material-symbols-outlined text-[18px] text-light-outline absolute left-3 pointer-events-none">
+              search
+            </span>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search report tasks, categories, or priority..."
+              className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 pl-9 pr-3 py-2 text-sm outline-none focus:border-light-primary"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'All Dates' },
+                { id: 'today', label: 'Today' },
+                { id: 'week', label: 'This Week' },
+                { id: 'month', label: 'This Month' },
+                { id: 'custom', label: 'Custom Range' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setDatePreset(opt.id)}
+                className={`px-3 py-1.5 rounded-lg font-label text-xs font-semibold transition-colors ${
+                  datePreset === opt.id
+                    ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                    : 'bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant hover:bg-light-surface-container-high'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {datePreset === 'custom' && (
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-light-outline-variant/40 text-xs">
+            <label className="flex items-center gap-2 font-label font-semibold">
+              <span>From:</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-2.5 py-1.5"
+              />
+            </label>
+            <label className="flex items-center gap-2 font-label font-semibold">
+              <span>To:</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-2.5 py-1.5"
+              />
+            </label>
+          </div>
+        )}
       </section>
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -472,11 +615,11 @@ export const AnalyticsView: React.FC<{ todos: Todo[] }> = ({ todos }) => {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <article className="lg:col-span-6 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-4">
           <h2 className="font-headline text-lg font-semibold">
-            Category statistics
+            Category breakdown
           </h2>
           <div className="flex flex-col gap-3 tabular-nums">
             {categories.map((cat) => {
-              const catAll = todos.filter((t) => t.category === cat);
+              const catAll = filteredTodos.filter((t) => t.category === cat);
               const catDone = catAll.filter((t) => t.completed).length;
               const pct =
                 catAll.length === 0
@@ -490,7 +633,7 @@ export const AnalyticsView: React.FC<{ todos: Todo[] }> = ({ todos }) => {
                       {catDone} / {catAll.length} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+                  <div className="h-2.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high overflow-hidden">
                     <div
                       className="h-full bg-light-primary dark:bg-dark-primary rounded-full transition-all"
                       style={{ width: `${pct}%` }}
@@ -503,35 +646,63 @@ export const AnalyticsView: React.FC<{ todos: Todo[] }> = ({ todos }) => {
         </article>
 
         <article className="lg:col-span-6 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-4">
-          <h2 className="font-headline text-lg font-semibold">
-            Priority distribution
-          </h2>
-          <div className="grid grid-cols-3 gap-3 tabular-nums">
-            <div className="p-3.5 rounded-lg bg-light-primary/10 dark:bg-dark-primary/15 flex flex-col gap-1">
-              <span className="font-label text-xs font-semibold text-light-primary dark:text-dark-primary">
-                High
-              </span>
-              <span className="font-headline text-2xl font-bold">
-                {todos.filter((t) => t.priority === 'high').length}
-              </span>
-            </div>
-            <div className="p-3.5 rounded-lg bg-light-secondary/10 dark:bg-dark-secondary/15 flex flex-col gap-1">
-              <span className="font-label text-xs font-semibold text-light-secondary dark:text-dark-secondary">
-                Medium
-              </span>
-              <span className="font-headline text-2xl font-bold">
-                {todos.filter((t) => t.priority === 'medium').length}
-              </span>
-            </div>
-            <div className="p-3.5 rounded-lg bg-light-tertiary/10 dark:bg-dark-tertiary/15 flex flex-col gap-1">
-              <span className="font-label text-xs font-semibold text-light-tertiary dark:text-dark-tertiary">
-                Low
-              </span>
-              <span className="font-headline text-2xl font-bold">
-                {todos.filter((t) => t.priority === 'low').length}
-              </span>
-            </div>
-          </div>
+          <header className="flex items-center justify-between">
+            <h2 className="font-headline text-lg font-semibold">
+              Report details
+            </h2>
+            <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
+              {filteredTodos.length} tasks
+            </span>
+          </header>
+          {filteredTodos.length === 0 ? (
+            <p className="text-sm text-light-on-surface-variant py-6 text-center">
+              No tasks match this date/search filter.
+            </p>
+          ) : (
+            <>
+              <ul className="flex flex-col gap-2">
+                {visibleReport.map((t) => (
+                  <li
+                    key={t.id}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container text-xs"
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <span
+                        className={`font-semibold truncate ${
+                          t.completed ? 'line-through opacity-60' : ''
+                        }`}
+                      >
+                        {t.title}
+                      </span>
+                      <span className="text-[11px] text-light-on-surface-variant">
+                        {formatDueDateLabel(t.dueDate)} • {t.category}
+                      </span>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-full font-semibold capitalize ${
+                        t.completed
+                          ? 'bg-light-tertiary/15 text-light-tertiary dark:text-dark-tertiary'
+                          : 'bg-light-primary/10 text-light-primary dark:text-dark-primary'
+                      }`}
+                    >
+                      {t.completed ? 'Done' : t.priority}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {filteredTodos.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllReport((v) => !v)}
+                  className="w-full py-2 rounded-lg border border-light-outline-variant/70 font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:bg-light-surface-container-low transition-colors"
+                >
+                  {showAllReport
+                    ? 'View less'
+                    : `View more (${filteredTodos.length - 5} more)`}
+                </button>
+              )}
+            </>
+          )}
         </article>
       </section>
     </div>
@@ -541,92 +712,100 @@ export const AnalyticsView: React.FC<{ todos: Todo[] }> = ({ todos }) => {
 /* ===================== CATEGORIES VIEW ===================== */
 export const CategoriesView: React.FC<{
   todos: Todo[];
+  categories: string[];
+  onAddCategory: (name: string) => void;
+  onDeleteCategory: (name: string) => void;
   onSelectCategory: (cat: Category) => void;
-}> = ({ todos, onSelectCategory }) => {
-  const catMeta: {
-    name: Category;
-    icon: string;
-    desc: string;
-    accent: string;
-  }[] = [
-    {
-      name: 'Work',
-      icon: 'work',
-      desc: 'Sprints, project milestones, and team deliverables.',
-      accent: 'bg-light-primary/10 text-light-primary dark:text-dark-primary',
-    },
-    {
-      name: 'Personal',
-      icon: 'home',
-      desc: 'Errands, renewals, and household reminders.',
-      accent: 'bg-light-secondary/15 text-light-secondary dark:text-dark-secondary',
-    },
-    {
-      name: 'Health',
-      icon: 'favorite',
-      desc: 'Workouts, checkups, and wellness routines.',
-      accent: 'bg-light-tertiary/15 text-light-tertiary dark:text-dark-tertiary',
-    },
-    {
-      name: 'Errands',
-      icon: 'shopping_bag',
-      desc: 'Groceries, pickups, and quick daily runs.',
-      accent: 'bg-light-surface-container-high text-light-on-surface',
-    },
-    {
-      name: 'Other',
-      icon: 'folder_open',
-      desc: 'Miscellaneous ideas and notes.',
-      accent: 'bg-light-surface-container-high text-light-on-surface',
-    },
-  ];
+}> = ({
+  todos,
+  categories,
+  onAddCategory,
+  onDeleteCategory,
+  onSelectCategory,
+}) => {
+  const [newCatName, setNewCatName] = useState('');
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newCatName.trim();
+    if (!clean) return;
+    onAddCategory(clean);
+    setNewCatName('');
+  };
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-1">
-        <p className="font-label text-xs font-medium text-light-on-surface-variant">
-          Organize tasks by workspace list
-        </p>
-        <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
-          Categories
-        </h1>
+      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="font-label text-xs font-medium text-light-on-surface-variant">
+            Create and manage your task categories
+          </p>
+          <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
+            Categories
+          </h1>
+        </div>
+
+        <form onSubmit={handleAdd} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            placeholder="New category name..."
+            className="rounded-lg border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container px-3.5 py-2 text-sm outline-none focus:border-light-primary"
+          />
+          <button
+            type="submit"
+            disabled={!newCatName.trim()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-sm font-semibold disabled:opacity-40"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            <span>Add</span>
+          </button>
+        </form>
       </section>
 
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {catMeta.map((cat) => {
+      <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        {categories.map((cat) => {
           const count = todos.filter(
-            (t) => !t.completed && t.category === cat.name
+            (t) => !t.completed && t.category === cat
           ).length;
           return (
-            <button
-              key={cat.name}
-              type="button"
-              onClick={() => onSelectCategory(cat.name)}
-              className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 hover:border-light-primary/50 p-5 flex flex-col justify-between gap-4 transition-colors"
+            <div
+              key={cat}
+              className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 hover:border-light-primary/50 p-5 flex items-center justify-between gap-3 transition-colors"
             >
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`w-10 h-10 rounded-lg flex items-center justify-center ${cat.accent}`}
-                  >
-                    <span className="material-symbols-outlined text-[20px]">
-                      {cat.icon}
-                    </span>
+              <button
+                type="button"
+                onClick={() => onSelectCategory(cat)}
+                className="flex items-center gap-3 text-left flex-1 min-w-0"
+              >
+                <span className="w-10 h-10 rounded-lg bg-light-primary/10 text-light-primary dark:text-dark-primary flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[20px]">
+                    folder_open
                   </span>
-                  <div>
-                    <h2 className="font-headline text-lg font-semibold">
-                      {cat.name}
-                    </h2>
-                    <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
-                      {count} active tasks
-                    </span>
-                  </div>
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-headline text-base font-semibold truncate">
+                    {cat}
+                  </h2>
+                  <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
+                    {count} active tasks
+                  </span>
                 </div>
-              </div>
-              <p className="font-body text-xs text-light-on-surface-variant">
-                {cat.desc}
-              </p>
-            </button>
+              </button>
+              {categories.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteCategory(cat)}
+                  title={`Remove ${cat}`}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container/30 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[18px]">
+                    delete
+                  </span>
+                </button>
+              )}
+            </div>
           );
         })}
       </section>
@@ -711,10 +890,10 @@ export const SettingsView: React.FC<{
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <p className="font-label text-xs font-medium text-light-on-surface-variant">
-            Notification channels, default reminder times &amp; preferences
+            Notification channels &amp; preferences
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
-            Account &amp; settings
+            Settings
           </h1>
         </div>
         <button
@@ -729,51 +908,20 @@ export const SettingsView: React.FC<{
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Default Reminder Times */}
+        {/* Browser & Windows Push */}
         <article className="lg:col-span-6 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-4">
           <h2 className="font-headline text-lg font-semibold">
-            Default reminder times
+            Browser &amp; Windows Alerts
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-xs font-medium">
-                Same day alert ({formatTime12h(settings.sameDayMorningTime)})
-              </span>
-              <input
-                type="time"
-                value={settings.sameDayMorningTime}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    ...settings,
-                    sameDayMorningTime: e.target.value,
-                  })
-                }
-                className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant px-3 py-2 text-sm font-semibold"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-xs font-medium">
-                Previous day alert ({formatTime12h(settings.previousDayTime)})
-              </span>
-              <input
-                type="time"
-                value={settings.previousDayTime}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    ...settings,
-                    previousDayTime: e.target.value,
-                  })
-                }
-                className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant px-3 py-2 text-sm font-semibold"
-              />
-            </label>
-          </div>
+          <p className="text-xs text-light-on-surface-variant">
+            Default alerts fire <strong>10 min</strong> and <strong>5 min</strong> before any task starts (customizable per task).
+          </p>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant/40">
             <span className="text-xs text-light-on-surface-variant">
-              Browser permission: <strong className="capitalize">{permissionState}</strong>
+              Permission: <strong className="capitalize">{permissionState}</strong>
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {permissionState !== 'granted' && (
                 <button
                   type="button"
@@ -799,6 +947,22 @@ export const SettingsView: React.FC<{
               </button>
             </div>
           </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-light-outline-variant/40">
+            <span className="text-xs font-semibold">Reminder Sound Chime</span>
+            <input
+              type="checkbox"
+              checked={settings.soundEnabled}
+              onChange={(e) =>
+                onUpdateSettings({
+                  ...settings,
+                  soundEnabled: e.target.checked,
+                })
+              }
+              className="rounded text-light-primary"
+            />
+          </div>
+
           {pushMsg && (
             <p className="text-xs font-medium text-light-primary dark:text-dark-primary">
               {pushMsg}
@@ -806,10 +970,10 @@ export const SettingsView: React.FC<{
           )}
         </article>
 
-        {/* Multi-Channel Delivery */}
+        {/* Email & Google Calendar */}
         <article className="lg:col-span-6 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-3">
           <h2 className="font-headline text-lg font-semibold">
-            Background reminder channels
+            Email &amp; Google Calendar
           </h2>
 
           <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-2">
@@ -820,10 +984,10 @@ export const SettingsView: React.FC<{
                 </span>
                 <p className="text-[11px] text-light-on-surface-variant">
                   {isGoogleCalendarConnected()
-                    ? 'Connected — new tasks auto-highlight on Google Calendar'
+                    ? 'Connected — new tasks auto-highlight'
                     : hasGoogleClientId()
                       ? 'Connect once to auto-highlight every new task'
-                      : 'Uses 1-click Google Calendar highlight button on new tasks'}
+                      : 'Uses 1-click Google Calendar highlight button'}
                 </p>
               </div>
               {hasGoogleClientId() && (
@@ -853,7 +1017,7 @@ export const SettingsView: React.FC<{
           <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-2">
             <label className="flex items-center justify-between cursor-pointer">
               <span className="font-title text-sm font-semibold">
-                Email Reminders (Resend)
+                Email Reminders
               </span>
               <input
                 type="checkbox"
@@ -900,20 +1064,18 @@ export const SettingsView: React.FC<{
 
         {/* AI Platforms & MCP Integration */}
         <article className="lg:col-span-12 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="font-headline text-lg font-semibold">
-                Claude, ChatGPT &amp; Antigravity AI Integration
-              </h2>
-              <p className="text-xs text-light-on-surface-variant">
-                Send prompts from any AI platform (e.g. &ldquo;Client meeting Eve 6 Pm&rdquo; or &ldquo;Daily standup 9:30 AM&rdquo;) directly into your SmartTodo list.
-              </p>
-            </div>
+          <div>
+            <h2 className="font-headline text-lg font-semibold">
+              AI &amp; Sync Settings
+            </h2>
+            <p className="text-xs text-light-on-surface-variant">
+              Use your Sync ID to connect Claude, ChatGPT, or Antigravity to your task list.
+            </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="flex flex-col gap-1.5 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
               <div className="flex items-center justify-between">
-                <span className="font-label font-semibold">Your Sync ID (userId)</span>
+                <span className="font-label font-semibold">Your Sync ID</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -934,18 +1096,15 @@ export const SettingsView: React.FC<{
                 onChange={(e) => onUpdateUserId(e.target.value)}
                 className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2.5 py-1.5 font-mono text-xs"
               />
-              <span className="text-[11px] text-light-on-surface-variant">
-                Every visitor gets their own private Sync ID automatically.
-              </span>
             </div>
             <div className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
-              <span className="font-label font-semibold">Remote MCP URL (Claude / Antigravity)</span>
+              <span className="font-label font-semibold">Remote MCP URL</span>
               <code className="break-all rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2 py-1.5 font-mono text-[11px]">
                 https://remindly-todo-app.vercel.app/api/mcp
               </code>
             </div>
             <div className="flex flex-col gap-1 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
-              <span className="font-label font-semibold">ChatGPT Action OpenAPI URL</span>
+              <span className="font-label font-semibold">OpenAPI URL</span>
               <code className="break-all rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2 py-1.5 font-mono text-[11px]">
                 https://remindly-todo-app.vercel.app/openapi.json
               </code>

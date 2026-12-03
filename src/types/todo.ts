@@ -1,6 +1,6 @@
 export type Priority = 'low' | 'medium' | 'high';
 
-export type Category = 'Work' | 'Personal' | 'Health' | 'Errands' | 'Other';
+export type Category = string;
 
 export type ReminderTiming =
   | 'none'

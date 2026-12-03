@@ -12,6 +12,15 @@ const TRIGGERED_KEY = 'remindly_triggered_v1';
 const THEME_KEY = 'remindly_theme_v1';
 const CHANNELS_KEY = 'remindly_channels_v1';
 const USER_ID_KEY = 'remindly_user_id_v1';
+const CATEGORIES_KEY = 'remindly_categories_v1';
+
+export const DEFAULT_CATEGORIES: string[] = [
+  'Work',
+  'Personal',
+  'Health',
+  'Errands',
+  'Other',
+];
 
 export const DEFAULT_CHANNELS: NotificationChannels = {
   emailEnabled: false,
@@ -164,4 +173,21 @@ export function getOrCreateUserId(): string {
 
 export function saveUserId(userId: string): void {
   localStorage.setItem(USER_ID_KEY, userId);
+}
+
+export function loadCategories(): string[] {
+  try {
+    const raw = localStorage.getItem(CATEGORIES_KEY);
+    if (!raw) return DEFAULT_CATEGORIES;
+    const parsed = JSON.parse(raw) as string[];
+    return Array.isArray(parsed) && parsed.length > 0
+      ? parsed
+      : DEFAULT_CATEGORIES;
+  } catch {
+    return DEFAULT_CATEGORIES;
+  }
+}
+
+export function saveCategories(categories: string[]): void {
+  localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
 }
