@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SmartTodo Prompt & Reminder API",
-    "version": "1.0.0",
-    "description": "Create daily, recurring, and timed tasks with 1-hour & 30-min reminders from natural-language prompts."
+    "title": "SmartTodo AI & Reminder API",
+    "version": "1.1.0",
+    "description": "Full CRUD API for SmartTodo tasks with exact dates/times, flexible pre-start reminders (1h, 30m, 10m, 5m, or custom minutes), optional daily recurrence, and dynamic categories."
   },
   "servers": [
     {
@@ -11,10 +11,115 @@
     }
   ],
   "paths": {
+    "/api/tasks": {
+      "get": {
+        "operationId": "listTasks",
+        "summary": "List SmartTodo tasks and categories for a user",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "SmartTodo Sync ID (user email)"
+          }
+        ],
+        "responses": {
+          "200": { "description": "List of tasks and categories" }
+        }
+      },
+      "post": {
+        "operationId": "createTask",
+        "summary": "Create a SmartTodo task with exact date, time, and reminder toggles",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "dueDate"],
+                "properties": {
+                  "userId": { "type": "string", "description": "SmartTodo Sync ID (user email)" },
+                  "title": { "type": "string" },
+                  "dueDate": { "type": "string", "description": "YYYY-MM-DD" },
+                  "dueTime": { "type": "string", "description": "24-hour HH:mm" },
+                  "category": { "type": "string" },
+                  "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+                  "dailyRepeat": { "type": "boolean" },
+                  "oneHourBefore": { "type": "boolean" },
+                  "halfHourBefore": { "type": "boolean" },
+                  "tenMinBefore": { "type": "boolean" },
+                  "fiveMinBefore": { "type": "boolean" },
+                  "customMinutesBefore": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Task created" }
+        }
+      },
+      "patch": {
+        "operationId": "updateTask",
+        "summary": "Update an existing SmartTodo task's date, time, reminders, category, or completion",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["taskId"],
+                "properties": {
+                  "userId": { "type": "string", "description": "SmartTodo Sync ID (user email)" },
+                  "taskId": { "type": "string" },
+                  "title": { "type": "string" },
+                  "dueDate": { "type": "string", "description": "YYYY-MM-DD" },
+                  "dueTime": { "type": "string", "description": "24-hour HH:mm" },
+                  "category": { "type": "string" },
+                  "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+                  "dailyRepeat": { "type": "boolean" },
+                  "completed": { "type": "boolean" },
+                  "oneHourBefore": { "type": "boolean" },
+                  "halfHourBefore": { "type": "boolean" },
+                  "tenMinBefore": { "type": "boolean" },
+                  "fiveMinBefore": { "type": "boolean" },
+                  "customMinutesBefore": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Task updated" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTask",
+        "summary": "Delete a SmartTodo task by taskId",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Task deleted" }
+        }
+      }
+    },
     "/api/prompt-task": {
       "post": {
         "operationId": "createTaskFromPrompt",
-        "summary": "Create a SmartTodo task from a natural-language prompt",
+        "summary": "Create a SmartTodo task from a natural-language prompt with optional overrides",
         "requestBody": {
           "required": true,
           "content": {
@@ -25,16 +130,19 @@
                 "properties": {
                   "prompt": {
                     "type": "string",
-                    "description": "e.g. 'Client meeting Eve 6 Pm' or 'Daily standup 9:30 AM'"
+                    "description": "e.g. 'VMS sales team demo meeting Dec 4 11:00 AM 30 minutes before and 10 minutes before'"
                   },
-                  "category": {
-                    "type": "string",
-                    "enum": ["Work", "Personal", "Health", "Errands", "Other"],
-                    "description": "Category to assign. Ask the user which category if not specified."
-                  },
+                  "category": { "type": "string" },
+                  "dueDate": { "type": "string" },
+                  "dueTime": { "type": "string" },
+                  "halfHourBefore": { "type": "boolean" },
+                  "tenMinBefore": { "type": "boolean" },
+                  "fiveMinBefore": { "type": "boolean" },
+                  "oneHourBefore": { "type": "boolean" },
+                  "customMinutesBefore": { "type": "number" },
                   "userId": {
                     "type": "string",
-                    "description": "Your SmartTodo Sync ID from Settings"
+                    "description": "Your SmartTodo Sync ID (user email)"
                   }
                 }
               }
@@ -42,28 +150,7 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Task created"
-          }
-        }
-      }
-    },
-    "/api/tasks": {
-      "get": {
-        "operationId": "listTasks",
-        "summary": "List SmartTodo tasks for a user",
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of tasks"
-          }
+          "200": { "description": "Task created" }
         }
       }
     }
