@@ -65,10 +65,10 @@ async function sendEmail(
       to: recipients,
       subject: t ? `Task Reminder: ${t.title}` : payload.title,
       html: `
-        <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:20px;border:1px solid #e0bec1;border-radius:14px;background:#fbf9f4;">
-          <h2 style="color:#780026;margin:0 0 8px;">${payload.title}</h2>
+        <div style="font-family:Poppins,sans-serif;max-width:480px;margin:auto;padding:20px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc;">
+          <h2 style="color:#4f46e5;margin:0 0 8px;">${payload.title}</h2>
           ${detailsHtml}
-          <p style="color:#8c7072;font-size:12px;margin:0;">SmartTodo</p>
+          <p style="color:#64748b;font-size:12px;margin:0;">SmartTodo</p>
         </div>
       `,
     }),
