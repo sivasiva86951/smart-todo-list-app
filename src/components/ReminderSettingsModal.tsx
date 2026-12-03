@@ -1,21 +1,34 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Bell,
   BellRing,
   CheckCircle2,
   Clock,
+  Mail,
+  MessageCircle,
+  Send,
+  Smartphone,
   Volume2,
   X,
 } from 'lucide-react';
-import { ReminderSettings } from '../types/todo';
+import { NotificationChannels, ReminderSettings } from '../types/todo';
 import { formatTime12h } from '../utils/dateUtils';
+import {
+  sendBackendTestNotification,
+  subscribeToWebPush,
+  TestChannelResult,
+} from '../utils/pushClient';
 
 interface ReminderSettingsModalProps {
   isOpen: boolean;
   settings: ReminderSettings;
+  channels: NotificationChannels;
+  pushSubscription: PushSubscription | null;
   permissionState: NotificationPermission;
   onClose: () => void;
   onUpdateSettings: (next: ReminderSettings) => void;
+  onUpdateChannels: (next: NotificationChannels) => void;
+  onUpdatePushSubscription: (sub: PushSubscription | null) => void;
   onRequestPermission: () => Promise<NotificationPermission>;
   onSendTest: () => void;
 }
@@ -26,22 +39,61 @@ const EVENING_PRESETS = ['17:00', '18:00', '19:00', '20:00', '21:00'];
 export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({
   isOpen,
   settings,
+  channels,
+  pushSubscription,
   permissionState,
   onClose,
   onUpdateSettings,
+  onUpdateChannels,
+  onUpdatePushSubscription,
   onRequestPermission,
   onSendTest,
 }) => {
+  const [pushStatusMsg, setPushStatusMsg] = useState<string | null>(null);
+  const [testingChannels, setTestingChannels] = useState(false);
+  const [channelResults, setChannelResults] = useState<TestChannelResult[] | null>(
+    null
+  );
+
   if (!isOpen) return null;
 
   const handleMorningTimeChange = (val: string) => {
     onUpdateSettings({ ...settings, sameDayMorningTime: val });
   };
 
+  const handleSubscribeWebPush = async () => {
+    setPushStatusMsg(null);
+    const { subscription, error } = await subscribeToWebPush();
+    if (subscription) {
+      onUpdatePushSubscription(subscription);
+      onUpdateChannels({ ...channels, webPushEnabled: true });
+      setPushStatusMsg('Device subscribed for background Web Push!');
+    } else {
+      setPushStatusMsg(error || 'Could not enable Web Push.');
+    }
+  };
+
+  const handleTestBackendChannels = async () => {
+    setTestingChannels(true);
+    setChannelResults(null);
+    const res = await sendBackendTestNotification({
+      channels,
+      pushSubscription,
+    });
+    setTestingChannels(false);
+    if (res.results.length > 0) {
+      setChannelResults(res.results);
+    } else if (res.error) {
+      setChannelResults([
+        { channel: 'email', status: 'error', detail: res.error },
+      ]);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-xs sm:items-center sm:p-4">
       <div
-        className="animate-slide-up sm:animate-fade-scale max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-slate-900 sm:max-w-md sm:rounded-3xl sm:p-6"
+        className="animate-slide-up sm:animate-fade-scale max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-slate-900 sm:max-w-lg sm:rounded-3xl sm:p-6"
         role="dialog"
         aria-modal="true"
       >
@@ -54,10 +106,10 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                Reminder Settings
+                Reminder & Channel Settings
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Customize when & how alerts fire
+                Customize times & delivery channels
               </p>
             </div>
           </div>
@@ -76,10 +128,10 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Device / Browser Notifications
+                  In-Browser & Device Alerts
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Receive native alerts when the app is open in a tab or pinned.
+                  Instant alerts when open + background Web Push when subscribed.
                 </p>
               </div>
               {permissionState === 'granted' ? (
@@ -117,7 +169,7 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({
               )}
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-3 dark:border-slate-700/70">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-700/70">
               <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
                 <CheckCircle2
                   className={`h-3.5 w-3.5 ${
@@ -126,20 +178,189 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({
                       : 'text-slate-400'
                   }`}
                 />
-                Status:{' '}
+                Browser:{' '}
                 <span className="capitalize font-semibold">
                   {permissionState}
                 </span>
               </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSubscribeWebPush}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-300"
+                >
+                  {pushSubscription ? 'Web Push Active' : 'Enable Web Push'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onSendTest}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-indigo-600 shadow-xs ring-1 ring-slate-200 transition-colors hover:bg-indigo-50 dark:bg-slate-700 dark:text-indigo-300 dark:ring-slate-600"
+                >
+                  <Bell className="h-3 w-3" />
+                  Test Local
+                </button>
+              </div>
+            </div>
+            {pushStatusMsg && (
+              <p className="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                {pushStatusMsg}
+              </p>
+            )}
+          </div>
+
+          {/* Backend Delivery Channels: Email, WhatsApp, SMS */}
+          <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Background Channels (Even When Closed)
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Sent by the Vercel backend every 15 minutes
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={onSendTest}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-indigo-600 shadow-xs ring-1 ring-slate-200 transition-colors hover:bg-indigo-50 dark:bg-slate-700 dark:text-indigo-300 dark:ring-slate-600"
+                disabled={testingChannels}
+                onClick={handleTestBackendChannels}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
               >
-                <Bell className="h-3 w-3" />
-                Test Alert
+                <Send className="h-3 w-3" />
+                {testingChannels ? 'Sending...' : 'Test Channels'}
               </button>
             </div>
+
+            {/* Email */}
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <Mail className="h-4 w-4 text-indigo-500" />
+                  Email Reminders
+                </label>
+                <input
+                  type="checkbox"
+                  checked={channels.emailEnabled}
+                  onChange={(e) =>
+                    onUpdateChannels({
+                      ...channels,
+                      emailEnabled: e.target.checked,
+                    })
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                />
+              </div>
+              {channels.emailEnabled && (
+                <input
+                  type="email"
+                  value={channels.emailAddress}
+                  onChange={(e) =>
+                    onUpdateChannels({
+                      ...channels,
+                      emailAddress: e.target.value,
+                    })
+                  }
+                  placeholder="you@example.com"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                />
+              )}
+            </div>
+
+            {/* WhatsApp */}
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <MessageCircle className="h-4 w-4 text-emerald-500" />
+                  WhatsApp Reminders
+                </label>
+                <input
+                  type="checkbox"
+                  checked={channels.whatsappEnabled}
+                  onChange={(e) =>
+                    onUpdateChannels({
+                      ...channels,
+                      whatsappEnabled: e.target.checked,
+                    })
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                />
+              </div>
+              {channels.whatsappEnabled && (
+                <input
+                  type="tel"
+                  value={channels.whatsappNumber}
+                  onChange={(e) =>
+                    onUpdateChannels({
+                      ...channels,
+                      whatsappNumber: e.target.value,
+                    })
+                  }
+                  placeholder="+919876543210 (include country code)"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                />
+              )}
+            </div>
+
+            {/* SMS */}
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <Smartphone className="h-4 w-4 text-sky-500" />
+                  SMS Reminders
+                </label>
+                <input
+                  type="checkbox"
+                  checked={channels.smsEnabled}
+                  onChange={(e) =>
+                    onUpdateChannels({
+                      ...channels,
+                      smsEnabled: e.target.checked,
+                    })
+                  }
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                />
+              </div>
+              {channels.smsEnabled && (
+                <input
+                  type="tel"
+                  value={channels.smsNumber}
+                  onChange={(e) =>
+                    onUpdateChannels({
+                      ...channels,
+                      smsNumber: e.target.value,
+                    })
+                  }
+                  placeholder="+919876543210 (include country code)"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                />
+              )}
+            </div>
+
+            {channelResults && (
+              <div className="space-y-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-700 dark:bg-slate-900">
+                {channelResults.map((r) => (
+                  <div
+                    key={r.channel}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="font-semibold capitalize">
+                      {r.channel}
+                    </span>
+                    <span
+                      className={
+                        r.status === 'sent'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : r.status === 'skipped'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                      }
+                    >
+                      {r.status}
+                      {r.detail ? ` (${r.detail})` : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Sound Toggle */}
@@ -151,7 +372,7 @@ export const ReminderSettingsModal: React.FC<ReminderSettingsModalProps> = ({
                   Reminder Chime Sound
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Play a gentle tone when a reminder triggers
+                  Play a gentle tone when an in-app reminder triggers
                 </p>
               </div>
             </div>

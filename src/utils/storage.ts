@@ -1,10 +1,27 @@
-import { ReminderSettings, Todo, TriggeredReminder } from '../types/todo';
+import {
+  NotificationChannels,
+  ReminderSettings,
+  Todo,
+  TriggeredReminder,
+} from '../types/todo';
 import { getTodayISO, getTomorrowISO } from './dateUtils';
 
 const TODOS_KEY = 'remindly_todos_v1';
 const SETTINGS_KEY = 'remindly_settings_v1';
 const TRIGGERED_KEY = 'remindly_triggered_v1';
 const THEME_KEY = 'remindly_theme_v1';
+const CHANNELS_KEY = 'remindly_channels_v1';
+const USER_ID_KEY = 'remindly_user_id_v1';
+
+export const DEFAULT_CHANNELS: NotificationChannels = {
+  emailEnabled: false,
+  emailAddress: '',
+  whatsappEnabled: false,
+  whatsappNumber: '',
+  smsEnabled: false,
+  smsNumber: '',
+  webPushEnabled: false,
+};
 
 export const DEFAULT_SETTINGS: ReminderSettings = {
   browserNotificationsEnabled: false,
@@ -117,4 +134,33 @@ export function loadTheme(): 'light' | 'dark' {
 
 export function saveTheme(theme: 'light' | 'dark'): void {
   localStorage.setItem(THEME_KEY, theme);
+}
+
+export function loadChannels(): NotificationChannels {
+  try {
+    const raw = localStorage.getItem(CHANNELS_KEY);
+    if (!raw) return DEFAULT_CHANNELS;
+    return { ...DEFAULT_CHANNELS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_CHANNELS;
+  }
+}
+
+export function saveChannels(channels: NotificationChannels): void {
+  localStorage.setItem(CHANNELS_KEY, JSON.stringify(channels));
+}
+
+export function getOrCreateUserId(): string {
+  try {
+    const existing = localStorage.getItem(USER_ID_KEY);
+    if (existing) return existing;
+    const id =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `user_${Date.now()}`;
+    localStorage.setItem(USER_ID_KEY, id);
+    return id;
+  } catch {
+    return 'default_user';
+  }
 }

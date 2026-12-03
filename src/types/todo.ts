@@ -36,6 +36,16 @@ export interface Todo {
   completedAt?: string;
 }
 
+export interface NotificationChannels {
+  emailEnabled: boolean;
+  emailAddress: string;
+  whatsappEnabled: boolean;
+  whatsappNumber: string;
+  smsEnabled: boolean;
+  smsNumber: string;
+  webPushEnabled: boolean;
+}
+
 export interface ReminderSettings {
   browserNotificationsEnabled: boolean;
   soundEnabled: boolean;

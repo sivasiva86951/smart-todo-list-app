@@ -17,6 +17,7 @@ import {
 import {
   Category,
   FilterView,
+  NotificationChannels,
   ReminderSettings,
   Todo,
 } from './types/todo';
@@ -28,13 +29,17 @@ import {
   isOverdue,
 } from './utils/dateUtils';
 import {
+  getOrCreateUserId,
+  loadChannels,
   loadSettings,
   loadTheme,
   loadTodos,
+  saveChannels,
   saveSettings,
   saveTheme,
   saveTodos,
 } from './utils/storage';
+import { syncWithBackend } from './utils/pushClient';
 import { useReminders } from './hooks/useReminders';
 import { TodoItem } from './components/TodoItem';
 import { TaskModal } from './components/TaskModal';
@@ -55,6 +60,12 @@ export function App() {
   const [settings, setSettings] = useState<ReminderSettings>(() =>
     loadSettings()
   );
+  const [channels, setChannels] = useState<NotificationChannels>(() =>
+    loadChannels()
+  );
+  const [pushSubscription, setPushSubscription] =
+    useState<PushSubscription | null>(null);
+  const [userId] = useState<string>(() => getOrCreateUserId());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
   const [activeView, setActiveView] = useState<FilterView>('all');
   const [selectedCategory, setSelectedCategory] = useState<'All' | Category>(
@@ -97,6 +108,24 @@ export function App() {
     setSettings(next);
     saveSettings(next);
   };
+
+  const handleUpdateChannels = (next: NotificationChannels) => {
+    setChannels(next);
+    saveChannels(next);
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      syncWithBackend({
+        userId,
+        todos,
+        settings,
+        channels,
+        pushSubscription,
+      });
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [userId, todos, settings, channels, pushSubscription]);
 
   const {
     activeReminders,
@@ -812,9 +841,13 @@ export function App() {
       <ReminderSettingsModal
         isOpen={isSettingsOpen}
         settings={settings}
+        channels={channels}
+        pushSubscription={pushSubscription}
         permissionState={permissionState}
         onClose={() => setIsSettingsOpen(false)}
         onUpdateSettings={handleUpdateSettings}
+        onUpdateChannels={handleUpdateChannels}
+        onUpdatePushSubscription={setPushSubscription}
         onRequestPermission={requestNotificationPermission}
         onSendTest={sendTestNotification}
       />
