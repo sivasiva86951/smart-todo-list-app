@@ -1061,14 +1061,20 @@ export const SettingsView: React.FC<{
         </article>
 
         {/* AI Platforms & MCP Integration */}
-        <article className="lg:col-span-12 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-3">
-          <div>
-            <h2 className="font-headline text-lg font-semibold">
-              AI &amp; Sync Settings
-            </h2>
-            <p className="text-xs text-light-on-surface-variant">
-              Use your Sync ID to connect Claude, ChatGPT, or Antigravity to your task list.
-            </p>
+        <article className="lg:col-span-12 rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-lg font-semibold">
+                AI, Cloud Storage &amp; Sync Settings
+              </h2>
+              <p className="text-xs text-light-on-surface-variant">
+                Use your Sync ID to connect Claude, ChatGPT, or Antigravity. Non-daily tasks older than 7 days are auto-deleted.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-light-primary/10 dark:bg-dark-primary/15 px-3 py-1 text-[11px] font-semibold text-light-primary dark:text-dark-primary">
+              <span className="material-symbols-outlined text-[14px]">cloud_done</span>
+              Firebase Firestore Ready • 7-Day Auto-Cleanup
+            </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="flex flex-col gap-1.5 p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">

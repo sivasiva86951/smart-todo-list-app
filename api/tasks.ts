@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import {
+  getStorageBackend,
   getUserRecord,
   saveUserRecord,
   SyncedTodo,
@@ -54,6 +55,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({
         ok: true,
         hasDatabase,
+        storageBackend: getStorageBackend(),
         userId,
         todos: record?.todos || [],
         categories: record?.categories || null,

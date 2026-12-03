@@ -949,9 +949,9 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-light-surface dark:bg-dark-surface app-ambient-bg text-light-on-surface dark:text-dark-on-surface">
       {/* Mobile Top Bar */}
-      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 bg-light-surface-container-lowest/85 dark:bg-dark-surface-container-low/85 backdrop-blur-xl border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -1006,7 +1006,7 @@ export function App() {
         aria-label="Main navigation"
         className={`${
           mobileMenuOpen ? 'flex fixed inset-y-0 left-0 z-40 w-72 shadow-2xl' : 'hidden'
-        } lg:flex lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen flex-col justify-between bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant/60 dark:border-dark-outline-variant/60 p-5`}
+        } lg:flex lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen flex-col justify-between bg-light-surface-container-lowest/90 dark:bg-dark-surface-container-low/90 backdrop-blur-xl border-r border-light-outline-variant/60 dark:border-dark-outline-variant/60 p-5`}
       >
         <div className="flex flex-col gap-6 overflow-y-auto no-scrollbar">
           {/* Brand Header */}
@@ -1047,10 +1047,10 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.id)}
-                  className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all ${
                     active
-                      ? 'bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary font-semibold'
-                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
+                      ? 'bg-gradient-to-r from-light-primary/15 to-light-secondary/10 dark:from-dark-primary/20 dark:to-dark-secondary/10 text-light-primary dark:text-dark-primary font-semibold shadow-xs'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -1181,12 +1181,20 @@ export function App() {
           <div className="flex flex-col gap-6">
             {/* Greeting & CTA */}
             <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="flex flex-col gap-1">
-                <p className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {nowFormatted}
-                </p>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {nowFormatted}
+                  </p>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-light-tertiary-container/60 dark:bg-dark-tertiary-container/40 px-2.5 py-0.5 text-[11px] font-medium text-light-tertiary dark:text-dark-tertiary">
+                    <span className="material-symbols-outlined text-[13px]">
+                      auto_delete
+                    </span>
+                    7-day auto-cleanup active
+                  </span>
+                </div>
                 <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
-                  Welcome back
+                  Welcome back{session ? `, ${session.name.split(' ')[0]}` : ''}
                 </h1>
               </div>
 
@@ -1228,7 +1236,7 @@ export function App() {
             </section>
 
             {/* Quick Add Task Bar */}
-            <section className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 p-4">
+            <section className="rounded-2xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-md border border-light-outline-variant/70 dark:border-dark-outline-variant/70 p-4 shadow-sm focus-within:ring-2 focus-within:ring-light-primary/20 dark:focus-within:ring-dark-primary/25 transition-all">
               <form
                 onSubmit={handleQuickAdd}
                 className="flex flex-col lg:flex-row lg:items-center gap-2.5"
@@ -1346,14 +1354,16 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigateTo('tasks')}
-                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-primary/50 transition-colors"
+                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-primary/50"
               >
                 <header className="flex items-center justify-between w-full">
                   <span className="font-label text-xs font-medium text-light-on-surface-variant">
                     Today&apos;s tasks
                   </span>
-                  <span className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary">
-                    today
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary">
+                    <span className="material-symbols-outlined text-[18px]">
+                      today
+                    </span>
                   </span>
                 </header>
                 <div className="flex items-baseline justify-between gap-2 w-full">
@@ -1369,14 +1379,16 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigateTo('tasks')}
-                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-primary/50 transition-colors"
+                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-secondary/50"
               >
                 <header className="flex items-center justify-between w-full">
                   <span className="font-label text-xs font-medium text-light-on-surface-variant">
                     Pending tasks
                   </span>
-                  <span className="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary">
-                    pending_actions
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-secondary/10 dark:bg-dark-secondary/15 text-light-secondary dark:text-dark-secondary">
+                    <span className="material-symbols-outlined text-[18px]">
+                      pending_actions
+                    </span>
                   </span>
                 </header>
                 <div className="flex items-baseline justify-between gap-2 w-full">
@@ -1392,14 +1404,16 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigateTo('analytics')}
-                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-primary/50 transition-colors"
+                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-tertiary/50"
               >
                 <header className="flex items-center justify-between w-full">
                   <span className="font-label text-xs font-medium text-light-on-surface-variant">
                     Completed
                   </span>
-                  <span className="material-symbols-outlined text-[18px] text-light-tertiary dark:text-dark-tertiary">
-                    verified
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-tertiary/10 dark:bg-dark-tertiary/15 text-light-tertiary dark:text-dark-tertiary">
+                    <span className="material-symbols-outlined text-[18px]">
+                      verified
+                    </span>
                   </span>
                 </header>
                 <div className="flex items-baseline justify-between gap-2 w-full">
@@ -1415,14 +1429,16 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setDashFilter('overdue')}
-                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-error/50 transition-colors"
+                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-error/50"
               >
                 <header className="flex items-center justify-between w-full">
                   <span className="font-label text-xs font-medium text-light-on-surface-variant">
                     Overdue
                   </span>
-                  <span className="material-symbols-outlined text-[18px] text-light-error dark:text-dark-error">
-                    schedule
+                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-error/10 dark:bg-dark-error/15 text-light-error dark:text-dark-error">
+                    <span className="material-symbols-outlined text-[18px]">
+                      schedule
+                    </span>
                   </span>
                 </header>
                 <div className="flex items-baseline justify-between gap-2 w-full">

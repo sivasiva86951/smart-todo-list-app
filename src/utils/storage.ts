@@ -113,6 +113,21 @@ function getInitialSampleTodos(): Todo[] {
   ];
 }
 
+export function pruneExpiredTodos(todos: Todo[]): Todo[] {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 7);
+  const y = cutoff.getFullYear();
+  const m = String(cutoff.getMonth() + 1).padStart(2, '0');
+  const d = String(cutoff.getDate()).padStart(2, '0');
+  const cutoffISO = `${y}-${m}-${d}`;
+
+  return todos.filter((t) => {
+    if (t.dailyRepeat) return true;
+    if (!t.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(t.dueDate)) return true;
+    return t.dueDate >= cutoffISO;
+  });
+}
+
 export function loadTodos(): Todo[] {
   try {
     const raw = localStorage.getItem(TODOS_KEY);
@@ -121,14 +136,19 @@ export function loadTodos(): Todo[] {
       saveTodos(samples);
       return samples;
     }
-    return JSON.parse(raw) as Todo[];
+    const parsed = JSON.parse(raw) as Todo[];
+    const pruned = pruneExpiredTodos(parsed);
+    if (pruned.length !== parsed.length) {
+      localStorage.setItem(TODOS_KEY, JSON.stringify(pruned));
+    }
+    return pruned;
   } catch {
     return [];
   }
 }
 
 export function saveTodos(todos: Todo[]): void {
-  localStorage.setItem(TODOS_KEY, JSON.stringify(todos));
+  localStorage.setItem(TODOS_KEY, JSON.stringify(pruneExpiredTodos(todos)));
 }
 
 export function loadSettings(): ReminderSettings {

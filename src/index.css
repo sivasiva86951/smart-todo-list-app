@@ -95,5 +95,33 @@
 }
 
 .animate-slide-up {
-  animation: slideUp 0.22s cubic-bezier(0.2, 0, 0, 1);
+  animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Modern UI/UX atmospheric & glass utilities */
+.app-ambient-bg {
+  background-image:
+    radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.08) 0px, transparent 48%),
+    radial-gradient(at 100% 0%, rgba(2, 132, 199, 0.07) 0px, transparent 42%);
+}
+
+.dark .app-ambient-bg {
+  background-image:
+    radial-gradient(at 0% 0%, rgba(129, 140, 248, 0.12) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.08) 0px, transparent 45%);
+}
+
+.modern-card {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease;
+}
+
+.modern-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.12);
+}
+
+.dark .modern-card:hover {
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.45);
 }
