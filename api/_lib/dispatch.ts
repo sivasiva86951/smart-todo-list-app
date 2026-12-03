@@ -1,4 +1,3 @@
-import webpush from 'web-push';
 import { ChannelConfig } from './store';
 
 export interface NotificationPayload {
@@ -28,6 +27,11 @@ async function sendEmail(
     };
   }
 
+  const recipients = to
+    .split(',')
+    .map((e) => e.trim())
+    .filter(Boolean);
+
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -36,7 +40,7 @@ async function sendEmail(
     },
     body: JSON.stringify({
       from,
-      to: [to],
+      to: recipients,
       subject: payload.title,
       html: `
         <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:20px;border:1px solid #e2e8f0;border-radius:16px;">
@@ -136,9 +140,11 @@ async function sendWebPush(
   }
 
   try {
+    const webpushModule = await import('web-push');
+    const webpush = webpushModule.default;
     webpush.setVapidDetails(subject, pub, priv);
     await webpush.sendNotification(
-      subscription as webpush.PushSubscription,
+      subscription as Parameters<typeof webpush.sendNotification>[0],
       JSON.stringify(payload)
     );
     return { channel: 'webPush', status: 'sent' };
