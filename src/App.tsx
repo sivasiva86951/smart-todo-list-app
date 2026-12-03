@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Category,
   NotificationChannels,
@@ -36,6 +36,9 @@ import { highlightTaskInGoogleCalendar } from './utils/googleCalendar';
 import { useReminders } from './hooks/useReminders';
 import { TaskModal } from './components/TaskModal';
 import { NotificationDrawer } from './components/NotificationDrawer';
+import { SmartyMessage, SmartyModal } from './components/SmartyModal';
+import { runSmartyCommand } from './utils/smartyAgent';
+import { playReminderChime } from './utils/sound';
 import {
   AnalyticsView,
   CalendarView,
@@ -103,6 +106,30 @@ export function App() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastCalendarUrl, setToastCalendarUrl] = useState<string | null>(null);
+
+  // Smarty AI Agent state
+  const [isSmartyOpen, setIsSmartyOpen] = useState(false);
+  const [smartyMessages, setSmartyMessages] = useState<SmartyMessage[]>([
+    {
+      id: 'welcome',
+      sender: 'smarty',
+      text: 'Hi! I am Smarty. Say "Hey Smarty" or tell me what to do (add tasks, mark done, add categories, or open any page).',
+    },
+  ]);
+  const [smartyPendingPrompt, setSmartyPendingPrompt] = useState<string | null>(
+    null
+  );
+  const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
+  const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
+  const [isListeningCommand, setIsListeningCommand] = useState(false);
+
+  const speechRecClass =
+    typeof window !== 'undefined'
+      ? (window as unknown as Record<string, unknown>).SpeechRecognition ||
+        (window as unknown as Record<string, unknown>).webkitSpeechRecognition
+      : null;
+  const speechSupported = Boolean(speechRecClass);
+  const wakeRecRef = useRef<{ stop: () => void } | null>(null);
 
   const showToast = (msg: string, calendarUrl?: string) => {
     setToastMsg(msg);
@@ -336,6 +363,183 @@ export function App() {
     if (selectedCategory === name) setSelectedCategory('All');
     showToast(`Removed category "${name}"`);
   };
+
+  const speakSmarty = useCallback(
+    (text: string) => {
+      if (!voiceReplyEnabled || typeof window === 'undefined' || !('speechSynthesis' in window))
+        return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text.replace(/\n/g, '. '));
+        utter.rate = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // Ignore speech synthesis errors
+      }
+    },
+    [voiceReplyEnabled]
+  );
+
+  const handleSmartyCommand = useCallback(
+    (rawText: string) => {
+      const userMsg: SmartyMessage = {
+        id: `u_${Date.now()}`,
+        sender: 'user',
+        text: rawText,
+      };
+
+      const action = runSmartyCommand({
+        input: rawText,
+        todos,
+        categories,
+        settings,
+        pendingPrompt: smartyPendingPrompt,
+      });
+
+      if (action.type === 'ask_category') {
+        setSmartyPendingPrompt(action.prompt);
+      } else {
+        setSmartyPendingPrompt(null);
+      }
+
+      if (action.type === 'create_task') {
+        const id =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `todo_${Date.now()}`;
+        const newTodo: Todo = {
+          ...action.todoData,
+          id,
+          completed: false,
+          createdAt: new Date().toISOString(),
+        };
+        handleUpdateTodos((prev) => [newTodo, ...prev]);
+        setSelectedTaskId(id);
+      } else if (action.type === 'complete_task') {
+        handleToggleTodo(action.todoId);
+      } else if (action.type === 'delete_task') {
+        handleDeleteTodo(action.todoId);
+      } else if (action.type === 'add_category') {
+        handleAddCategory(action.name);
+      } else if (action.type === 'navigate') {
+        setPage(action.page);
+      } else if (action.type === 'theme') {
+        setTheme(action.mode);
+      }
+
+      const botMsg: SmartyMessage = {
+        id: `s_${Date.now() + 1}`,
+        sender: 'smarty',
+        text: action.reply,
+        categoryChoices:
+          action.type === 'ask_category' ? categories : undefined,
+      };
+
+      setSmartyMessages((prev) => [...prev, userMsg, botMsg]);
+      speakSmarty(action.reply);
+    },
+    [todos, categories, settings, smartyPendingPrompt, speakSmarty]
+  );
+
+  const startVoiceCommand = useCallback(() => {
+    if (!speechRecClass) return;
+    try {
+      const Rec = speechRecClass as new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onstart: (() => void) | null;
+        onend: (() => void) | null;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        start: () => void;
+      };
+      const rec = new Rec();
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = () => setIsListeningCommand(true);
+      rec.onend = () => setIsListeningCommand(false);
+      rec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript;
+        if (transcript) {
+          handleSmartyCommand(transcript);
+        }
+      };
+      rec.start();
+    } catch {
+      setIsListeningCommand(false);
+    }
+  }, [speechRecClass, handleSmartyCommand]);
+
+  // Continuous wake-word listener for "Hey Smarty" / "Hi Smarty"
+  useEffect(() => {
+    if (!wakeWordEnabled || !speechRecClass || isListeningCommand) return;
+    let stopped = false;
+    const Rec = speechRecClass as new () => {
+      lang: string;
+      continuous: boolean;
+      interimResults: boolean;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    const rec = new Rec();
+    rec.lang = 'en-US';
+    rec.continuous = true;
+    rec.interimResults = false;
+
+    rec.onresult = (ev) => {
+      const lastIdx = ev.results.length - 1;
+      const transcript = ev.results[lastIdx]?.[0]?.transcript || '';
+      const wakeMatch = transcript.match(/\b(hey|hi|hello|ok)\s+smarty\b(.*)$/i);
+      if (wakeMatch) {
+        playReminderChime();
+        setIsSmartyOpen(true);
+        const trailing = (wakeMatch[2] || '').trim();
+        if (trailing.length > 2) {
+          handleSmartyCommand(trailing);
+        } else {
+          speakSmarty("Hi! I'm Smarty. What should I do?");
+          rec.stop();
+          window.setTimeout(() => startVoiceCommand(), 650);
+        }
+      }
+    };
+
+    rec.onend = () => {
+      if (!stopped && wakeWordEnabled && !isListeningCommand) {
+        try {
+          rec.start();
+        } catch {
+          // Ignore restart error
+        }
+      }
+    };
+
+    try {
+      rec.start();
+      wakeRecRef.current = rec;
+    } catch {
+      // Ignore start error
+    }
+
+    return () => {
+      stopped = true;
+      try {
+        rec.stop();
+      } catch {
+        // Ignore
+      }
+    };
+  }, [
+    wakeWordEnabled,
+    speechRecClass,
+    isListeningCommand,
+    handleSmartyCommand,
+    speakSmarty,
+    startVoiceCommand,
+  ]);
 
   // KPIs
   const kpis = useMemo(() => {
@@ -686,6 +890,16 @@ export function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSmartyOpen(true)}
+                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-light-secondary/15 text-light-secondary dark:text-dark-secondary border border-light-secondary/30 font-label text-sm font-semibold hover:bg-light-secondary/25 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[18px]">
+                    smart_toy
+                  </span>
+                  <span>Ask Smarty</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsNotificationsOpen(true)}
@@ -1664,7 +1878,33 @@ export function App() {
         </div>
       )}
 
+      {/* Desktop Floating Smarty Button */}
+      <button
+        type="button"
+        onClick={() => setIsSmartyOpen(true)}
+        className="hidden lg:inline-flex fixed bottom-6 right-6 z-40 items-center gap-2 rounded-full bg-light-primary dark:bg-dark-primary px-4 py-3 text-light-on-primary dark:text-dark-on-primary shadow-xl hover:bg-light-primary-container transition-transform active:scale-95"
+      >
+        <span className="material-symbols-outlined text-[20px]">smart_toy</span>
+        <span className="font-label text-sm font-semibold">
+          {wakeWordEnabled ? 'Smarty Listening...' : 'Hey Smarty'}
+        </span>
+      </button>
+
       {/* Modals */}
+      <SmartyModal
+        isOpen={isSmartyOpen}
+        messages={smartyMessages}
+        wakeWordEnabled={wakeWordEnabled}
+        voiceReplyEnabled={voiceReplyEnabled}
+        isListeningCommand={isListeningCommand}
+        speechSupported={speechSupported}
+        onClose={() => setIsSmartyOpen(false)}
+        onSendCommand={handleSmartyCommand}
+        onStartVoiceCommand={startVoiceCommand}
+        onToggleWakeWord={() => setWakeWordEnabled((v) => !v)}
+        onToggleVoiceReply={() => setVoiceReplyEnabled((v) => !v)}
+      />
+
       <TaskModal
         isOpen={isTaskModalOpen}
         editingTodo={editingTodo}
