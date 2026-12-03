@@ -150,8 +150,11 @@ export function useReminders(
 
   const dismissReminder = useCallback((key: string) => {
     setTriggered((prev) => {
+      const target = prev.find((r) => r.key === key);
       const next = prev.map((r) =>
-        r.key === key ? { ...r, dismissed: true } : r
+        r.key === key || (target && r.todoId === target.todoId)
+          ? { ...r, dismissed: true }
+          : r
       );
       saveTriggeredReminders(next);
       return next;
@@ -211,7 +214,16 @@ export function useReminders(
     }
   }, [settings.soundEnabled, showBrowserNotification]);
 
-  const activeReminders = triggered.filter((r) => !r.dismissed);
+  // Deduplicate active reminders by todoId so each task appears only once
+  const activeReminders = Array.from(
+    triggered
+      .filter((r) => !r.dismissed)
+      .reduce((map, item) => {
+        if (!map.has(item.todoId)) map.set(item.todoId, item);
+        return map;
+      }, new Map<string, TriggeredReminder>())
+      .values()
+  );
 
   return {
     activeReminders,
