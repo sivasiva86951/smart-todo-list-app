@@ -13,6 +13,8 @@ export interface SyncedCustomReminder {
   previousDayTime: string;
   sameDayEnabled: boolean;
   sameDayTime: string;
+  oneHourBefore?: boolean;
+  halfHourBefore?: boolean;
   exactEnabled?: boolean;
   exactDate?: string;
   exactTime?: string;
@@ -25,6 +27,7 @@ export interface SyncedTodo {
   dueTime?: string;
   category: string;
   priority: string;
+  dailyRepeat?: boolean;
   reminderTiming: string;
   customReminder?: SyncedCustomReminder;
   completed: boolean;

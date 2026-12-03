@@ -71,30 +71,61 @@ export interface ComputedReminderSlot {
   label: string;
 }
 
+function formatOffsetDate(d: Date): string {
+  return formatTime12h(
+    `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  );
+}
+
 /**
  * Computes all exact Date timestamps when a task's reminders should fire,
- * supporting both global defaults and per-task custom reminder times.
+ * supporting daily recurrence, 1h/30m before due time, previous day, and custom times.
  */
 export function getReminderSlotsForTodo(
   todo: Todo,
   settings: ReminderSettings
 ): ComputedReminderSlot[] {
-  if (todo.completed || !todo.dueDate || todo.reminderTiming === 'none') {
+  if (todo.completed || todo.reminderTiming === 'none') {
     return [];
   }
 
+  const effectiveDate = todo.dailyRepeat ? getTodayISO() : todo.dueDate;
+  if (!effectiveDate) return [];
+
   const slots: ComputedReminderSlot[] = [];
-  const [y, m, d] = todo.dueDate.split('-').map(Number);
+  const [y, m, d] = effectiveDate.split('-').map(Number);
   const custom = todo.customReminder;
 
   if (custom) {
+    if (custom.oneHourBefore && todo.dueTime) {
+      const due = parseLocalDateTime(effectiveDate, todo.dueTime);
+      const triggerAt = new Date(due.getTime() - 60 * 60 * 1000);
+      slots.push({
+        key: `${todo.id}_1h_${effectiveDate}_${todo.dueTime}`,
+        kind: 'custom_exact',
+        triggerAt,
+        label: `1 hr before · ${formatOffsetDate(triggerAt)}`,
+      });
+    }
+
+    if (custom.halfHourBefore && todo.dueTime) {
+      const due = parseLocalDateTime(effectiveDate, todo.dueTime);
+      const triggerAt = new Date(due.getTime() - 30 * 60 * 1000);
+      slots.push({
+        key: `${todo.id}_30m_${effectiveDate}_${todo.dueTime}`,
+        kind: 'custom_exact',
+        triggerAt,
+        label: `30 min before · ${formatOffsetDate(triggerAt)}`,
+      });
+    }
+
     if (custom.previousDayEnabled) {
       const prevDate = new Date(y, m - 1, d - 1);
       const prevISO = toLocalISODate(prevDate);
       const time = custom.previousDayTime || settings.previousDayTime;
       const triggerAt = parseLocalDateTime(prevISO, time);
       slots.push({
-        key: `${todo.id}_previous_day_${todo.dueDate}_${time}`,
+        key: `${todo.id}_previous_day_${effectiveDate}_${time}`,
         kind: 'previous_day',
         triggerAt,
         label: `Day before · ${formatTime12h(time)}`,
@@ -103,12 +134,12 @@ export function getReminderSlotsForTodo(
 
     if (custom.sameDayEnabled) {
       const time = custom.sameDayTime || settings.sameDayMorningTime;
-      const triggerAt = parseLocalDateTime(todo.dueDate, time);
+      const triggerAt = parseLocalDateTime(effectiveDate, time);
       slots.push({
-        key: `${todo.id}_same_day_${todo.dueDate}_${time}`,
+        key: `${todo.id}_same_day_${effectiveDate}_${time}`,
         kind: 'same_day_before_9am',
         triggerAt,
-        label: `Same day · ${formatTime12h(time)}`,
+        label: `${todo.dailyRepeat ? 'Daily' : 'Same day'} · ${formatTime12h(time)}`,
       });
     }
 
@@ -131,7 +162,7 @@ export function getReminderSlotsForTodo(
     const prevISO = toLocalISODate(prevDate);
     const triggerAt = parseLocalDateTime(prevISO, settings.previousDayTime);
     slots.push({
-      key: `${todo.id}_previous_day_${todo.dueDate}_${settings.previousDayTime}`,
+      key: `${todo.id}_previous_day_${effectiveDate}_${settings.previousDayTime}`,
       kind: 'previous_day',
       triggerAt,
       label: `Day before · ${formatTime12h(settings.previousDayTime)}`,
@@ -143,18 +174,40 @@ export function getReminderSlotsForTodo(
     todo.reminderTiming === 'both'
   ) {
     const triggerAt = parseLocalDateTime(
-      todo.dueDate,
+      effectiveDate,
       settings.sameDayMorningTime
     );
     slots.push({
-      key: `${todo.id}_same_day_${todo.dueDate}_${settings.sameDayMorningTime}`,
+      key: `${todo.id}_same_day_${effectiveDate}_${settings.sameDayMorningTime}`,
       kind: 'same_day_before_9am',
       triggerAt,
-      label: `Same day · ${formatTime12h(settings.sameDayMorningTime)}`,
+      label: `${todo.dailyRepeat ? 'Daily' : 'Same day'} · ${formatTime12h(settings.sameDayMorningTime)}`,
     });
   }
 
   return slots;
+}
+
+export function getGoogleCalendarUrl(todo: Todo): string {
+  const dateStr = (todo.dueDate || getTodayISO()).replace(/-/g, '');
+  let datesParam = `${dateStr}/${dateStr}`;
+  if (todo.dueTime) {
+    const start = parseLocalDateTime(todo.dueDate || getTodayISO(), todo.dueTime);
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    const fmt = (dt: Date) =>
+      `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}T${String(dt.getHours()).padStart(2, '0')}${String(dt.getMinutes()).padStart(2, '0')}00`;
+    datesParam = `${fmt(start)}/${fmt(end)}`;
+  }
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: todo.title,
+    dates: datesParam,
+    details: todo.notes || 'Created with SmartTodo',
+  });
+  if (todo.dailyRepeat) {
+    params.set('recur', 'RRULE:FREQ=DAILY');
+  }
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
 export function getReminderBadgeText(

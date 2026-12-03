@@ -16,6 +16,8 @@ export interface CustomReminderConfig {
   previousDayTime: string; // HH:mm
   sameDayEnabled: boolean;
   sameDayTime: string; // HH:mm
+  oneHourBefore?: boolean;
+  halfHourBefore?: boolean;
   exactEnabled?: boolean;
   exactDate?: string; // YYYY-MM-DD
   exactTime?: string; // HH:mm
@@ -29,6 +31,7 @@ export interface Todo {
   dueTime?: string; // HH:mm
   priority: Priority;
   category: Category;
+  dailyRepeat?: boolean;
   reminderTiming: ReminderTiming;
   customReminder?: CustomReminderConfig;
   completed: boolean;

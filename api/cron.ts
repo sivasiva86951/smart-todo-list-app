@@ -14,12 +14,45 @@ function toUtcTimestamp(
 }
 
 function getDueSlots(todo: SyncedTodo, rec: UserSyncRecord) {
-  if (todo.completed || !todo.dueDate || todo.reminderTiming === 'none') {
+  if (todo.completed || todo.reminderTiming === 'none') {
     return [];
   }
+  const effectiveDate = todo.dailyRepeat
+    ? new Date(Date.now() - rec.timezoneOffsetMinutes * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+    : todo.dueDate;
+  if (!effectiveDate) return [];
+
   const slots: { key: string; label: string; triggerUtc: number }[] = [];
-  const [y, m, d] = todo.dueDate.split('-').map(Number);
+  const [y, m, d] = effectiveDate.split('-').map(Number);
   const custom = todo.customReminder;
+
+  if (custom?.oneHourBefore && todo.dueTime) {
+    const dueUtc = toUtcTimestamp(
+      effectiveDate,
+      todo.dueTime,
+      rec.timezoneOffsetMinutes
+    );
+    slots.push({
+      key: `${todo.id}_1h_${effectiveDate}_${todo.dueTime}`,
+      label: '1 Hour Before Reminder',
+      triggerUtc: dueUtc - 60 * 60 * 1000,
+    });
+  }
+
+  if (custom?.halfHourBefore && todo.dueTime) {
+    const dueUtc = toUtcTimestamp(
+      effectiveDate,
+      todo.dueTime,
+      rec.timezoneOffsetMinutes
+    );
+    slots.push({
+      key: `${todo.id}_30m_${effectiveDate}_${todo.dueTime}`,
+      label: '30 Min Before Reminder',
+      triggerUtc: dueUtc - 30 * 60 * 1000,
+    });
+  }
 
   const prevEnabled = custom
     ? custom.previousDayEnabled
@@ -34,7 +67,7 @@ function getDueSlots(todo: SyncedTodo, rec: UserSyncRecord) {
     const prevISO = prevDate.toISOString().slice(0, 10);
     const time = custom?.previousDayTime || rec.settings.previousDayTime || '18:00';
     slots.push({
-      key: `${todo.id}_prev_${todo.dueDate}_${time}`,
+      key: `${todo.id}_prev_${effectiveDate}_${time}`,
       label: 'Previous Day Reminder',
       triggerUtc: toUtcTimestamp(prevISO, time, rec.timezoneOffsetMinutes),
     });
@@ -43,9 +76,9 @@ function getDueSlots(todo: SyncedTodo, rec: UserSyncRecord) {
   if (sameEnabled) {
     const time = custom?.sameDayTime || rec.settings.sameDayMorningTime || '08:30';
     slots.push({
-      key: `${todo.id}_same_${todo.dueDate}_${time}`,
-      label: 'Same Day Reminder',
-      triggerUtc: toUtcTimestamp(todo.dueDate, time, rec.timezoneOffsetMinutes),
+      key: `${todo.id}_same_${effectiveDate}_${time}`,
+      label: todo.dailyRepeat ? 'Daily Reminder' : 'Same Day Reminder',
+      triggerUtc: toUtcTimestamp(effectiveDate, time, rec.timezoneOffsetMinutes),
     });
   }
 

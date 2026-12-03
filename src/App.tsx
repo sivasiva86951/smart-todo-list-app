@@ -10,12 +10,14 @@ import {
   downloadTodoAsICS,
   formatDueDateLabel,
   formatTime12h,
+  getGoogleCalendarUrl,
   getReminderBadgeText,
   getReminderSlotsForTodo,
   getTodayISO,
   isOverdue,
   toLocalISODate,
 } from './utils/dateUtils';
+import { parseTaskPrompt } from './utils/promptParser';
 import {
   getOrCreateUserId,
   loadChannels,
@@ -175,35 +177,56 @@ export function App() {
     }
   };
 
+  const parsedPromptPreview = useMemo(() => {
+    if (!quickTitle.trim()) return null;
+    return parseTaskPrompt(quickTitle, settings);
+  }, [quickTitle, settings]);
+
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickTitle.trim()) return;
+    const parsed = parseTaskPrompt(quickTitle, settings);
     const id =
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
         : `todo_${Date.now()}`;
+
+    const useParsedTime = Boolean(parsed.dueTime);
     const newTodo: Todo = {
       id,
-      title: quickTitle.trim(),
-      dueDate: todayISO,
-      priority: quickPriority,
-      category: selectedCategory === 'All' ? 'Work' : selectedCategory,
-      reminderTiming: quickReminder,
-      customReminder: {
-        previousDayEnabled:
-          quickReminder === 'previous_day' || quickReminder === 'both',
-        previousDayTime: settings.previousDayTime,
-        sameDayEnabled:
-          quickReminder === 'same_day_before_9am' || quickReminder === 'both',
-        sameDayTime: settings.sameDayMorningTime,
-      },
+      title: parsed.title,
+      dueDate: parsed.dueDate,
+      dueTime: parsed.dueTime,
+      priority: quickPriority !== 'medium' ? quickPriority : parsed.priority,
+      category:
+        selectedCategory === 'All' ? parsed.category : selectedCategory,
+      dailyRepeat: parsed.dailyRepeat,
+      reminderTiming: useParsedTime ? 'custom' : quickReminder,
+      customReminder: useParsedTime
+        ? {
+            ...parsed.customReminder,
+            previousDayEnabled: quickReminder === 'previous_day' || quickReminder === 'both',
+            sameDayEnabled: quickReminder === 'both',
+          }
+        : {
+            previousDayEnabled:
+              quickReminder === 'previous_day' || quickReminder === 'both',
+            previousDayTime: settings.previousDayTime,
+            sameDayEnabled:
+              quickReminder === 'same_day_before_9am' || quickReminder === 'both',
+            sameDayTime: settings.sameDayMorningTime,
+          },
       completed: false,
       createdAt: new Date().toISOString(),
     };
     handleUpdateTodos((prev) => [newTodo, ...prev]);
     setSelectedTaskId(id);
     setQuickTitle('');
-    showToast('Task added with smart reminder');
+    showToast(
+      useParsedTime
+        ? `Scheduled "${parsed.title}" (${formatTime12h(parsed.dueTime!)}) with 1h & 30m alerts`
+        : 'Task added with smart reminder'
+    );
   };
 
   const handleToggleTodo = (id: string) => {
@@ -614,7 +637,7 @@ export function App() {
                     type="text"
                     value={quickTitle}
                     onChange={(e) => setQuickTitle(e.target.value)}
-                    placeholder='Quick add task... e.g. "Submit Q4 report at 5:00 PM"'
+                    placeholder='Prompt a task... e.g. "Client meeting Eve 6 Pm" or "Daily standup 9:30 AM"'
                     className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 pl-10 pr-3 py-2.5 text-sm placeholder:text-light-outline focus:border-light-primary outline-none"
                   />
                 </div>
@@ -658,6 +681,30 @@ export function App() {
                   </button>
                 </div>
               </form>
+              {parsedPromptPreview && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span className="font-semibold text-light-primary dark:text-dark-primary">
+                    Smart Parse:
+                  </span>
+                  <span>&ldquo;{parsedPromptPreview.title}&rdquo;</span>
+                  <span>•</span>
+                  <span>{formatDueDateLabel(parsedPromptPreview.dueDate)}</span>
+                  {parsedPromptPreview.dueTime && (
+                    <>
+                      <span>•</span>
+                      <span>
+                        {formatTime12h(parsedPromptPreview.dueTime)} (1h &amp;
+                        30m before alerts)
+                      </span>
+                    </>
+                  )}
+                  {parsedPromptPreview.dailyRepeat && (
+                    <span className="px-2 py-0.5 rounded-full bg-light-tertiary/15 text-light-tertiary dark:text-dark-tertiary font-semibold">
+                      Daily
+                    </span>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* KPI Summary Strip */}
@@ -1244,15 +1291,25 @@ export function App() {
                         )}
                       </div>
                       {inspectedTask.reminderTiming !== 'none' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            downloadTodoAsICS(inspectedTask, settings)
-                          }
-                          className="mt-1 py-2 rounded-lg border border-light-outline-variant/70 text-xs font-semibold hover:bg-light-surface-container-low"
-                        >
-                          Export to Phone Calendar (.ics)
-                        </button>
+                        <div className="mt-1 grid grid-cols-2 gap-2">
+                          <a
+                            href={getGoogleCalendarUrl(inspectedTask)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="py-2 rounded-lg bg-light-primary/10 text-light-primary dark:text-dark-primary text-center text-xs font-semibold hover:bg-light-primary/20"
+                          >
+                            + Google Calendar
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadTodoAsICS(inspectedTask, settings)
+                            }
+                            className="py-2 rounded-lg border border-light-outline-variant/70 text-xs font-semibold hover:bg-light-surface-container-low"
+                          >
+                            Download .ics
+                          </button>
+                        </div>
                       )}
                     </div>
                   </>

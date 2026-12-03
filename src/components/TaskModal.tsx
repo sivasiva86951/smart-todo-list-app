@@ -38,6 +38,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [dueTime, setDueTime] = useState('');
   const [priority, setPriority] = useState<Priority>('medium');
   const [category, setCategory] = useState<Category>('Work');
+  const [dailyRepeat, setDailyRepeat] = useState(false);
   const [reminderTiming, setReminderTiming] =
     useState<ReminderTiming>('same_day_before_9am');
 
@@ -46,6 +47,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     previousDayTime: settings.previousDayTime,
     sameDayEnabled: true,
     sameDayTime: settings.sameDayMorningTime,
+    oneHourBefore: false,
+    halfHourBefore: false,
     exactEnabled: false,
     exactDate: getTodayISO(),
     exactTime: '09:00',
@@ -59,6 +62,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDueTime(editingTodo.dueTime || '');
       setPriority(editingTodo.priority);
       setCategory(editingTodo.category);
+      setDailyRepeat(Boolean(editingTodo.dailyRepeat));
       setReminderTiming(editingTodo.reminderTiming);
 
       if (editingTodo.customReminder) {
@@ -85,6 +89,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setDueTime('');
       setPriority('medium');
       setCategory('Work');
+      setDailyRepeat(false);
       setReminderTiming('same_day_before_9am');
       setCustomReminder({
         previousDayEnabled: false,
@@ -150,6 +155,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     const anyEnabled =
       customReminder.previousDayEnabled ||
       customReminder.sameDayEnabled ||
+      customReminder.oneHourBefore ||
+      customReminder.halfHourBefore ||
       customReminder.exactEnabled;
 
     onSave({
@@ -159,6 +166,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       dueTime: dueTime || undefined,
       priority,
       category,
+      dailyRepeat,
       reminderTiming: anyEnabled ? reminderTiming : 'none',
       customReminder: anyEnabled ? customReminder : undefined,
     });
@@ -362,6 +370,49 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
             {reminderTiming !== 'none' && (
               <div className="mt-3 space-y-2.5 border-t border-light-outline-variant/50 dark:border-dark-outline-variant/50 pt-3">
+                <label className="flex cursor-pointer items-center justify-between gap-2 font-label text-xs font-semibold">
+                  <span>Repeat Daily</span>
+                  <input
+                    type="checkbox"
+                    checked={dailyRepeat}
+                    onChange={(e) => setDailyRepeat(e.target.checked)}
+                    className="h-4 w-4 rounded text-light-primary"
+                  />
+                </label>
+
+                <div className="flex flex-wrap gap-3">
+                  <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(customReminder.oneHourBefore)}
+                      onChange={(e) => {
+                        setReminderTiming('custom');
+                        setCustomReminder((prev) => ({
+                          ...prev,
+                          oneHourBefore: e.target.checked,
+                        }));
+                      }}
+                      className="h-4 w-4 rounded text-light-primary"
+                    />
+                    1 hr before due time
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(customReminder.halfHourBefore)}
+                      onChange={(e) => {
+                        setReminderTiming('custom');
+                        setCustomReminder((prev) => ({
+                          ...prev,
+                          halfHourBefore: e.target.checked,
+                        }));
+                      }}
+                      className="h-4 w-4 rounded text-light-primary"
+                    />
+                    30 min before due time
+                  </label>
+                </div>
+
                 <div className="flex items-center justify-between gap-2">
                   <label className="flex cursor-pointer items-center gap-2 font-label text-xs font-semibold">
                     <input
