@@ -64,6 +64,44 @@ function extractMinutesList(text: string): number[] {
   return matches.map((m) => Number(m[1])).filter((n) => n > 0 && n <= 1440);
 }
 
+function isConversationalOrSmallTalk(lower: string): boolean {
+  const cleaned = lower
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const smallTalkTokens = new Set([
+    'hi', 'hello', 'hey', 'ok', 'okay', 'k', 'kk', 'thanks', 'thank', 'you',
+    'smarty', 'cool', 'great', 'nice', 'awesome', 'good', 'morning', 'afternoon',
+    'evening', 'night', 'bye', 'goodbye', 'got', 'it', 'alright', 'sure', 'yes',
+    'no', 'nope', 'yeah', 'yep', 'fine', 'perfect', 'done', 'welcome', 'cheers',
+    'much', 'so', 'very', 'please', 'pls', 'bro', 'dude', 'buddy', 'friend',
+    'how', 'are', 'doing', 'whats', 'up',
+  ]);
+  const words = cleaned.split(' ').filter(Boolean);
+  if (words.length === 0) return true;
+  if (words.every((w) => smallTalkTokens.has(w))) return true;
+  if (/\b(thank\s*you|thanks\s+a\s+lot|got\s+it|sounds\s+good|all\s+good|no\s+problem|you\s+are\s+awesome)\b/i.test(cleaned)) {
+    return true;
+  }
+  return false;
+}
+
+function hasExplicitTaskIntent(text: string): boolean {
+  if (/\b(add|create|schedule|remind|new\s+task|todo|to-do)\b/i.test(text)) {
+    return true;
+  }
+  if (/\b(today|tomorrow|daily|every\s*day|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(text)) {
+    return true;
+  }
+  if (/\b\d{1,2}(:\d{2})?\s*(am|pm)\b/i.test(text)) {
+    return true;
+  }
+  if (/\b(meeting|call|standup|appointment|doctor|dentist|gym|workout|pay|submit|buy|email|review|drink\s+water)\b/i.test(text)) {
+    return true;
+  }
+  return false;
+}
+
 export function runSmartyCommand(params: {
   input: string;
   todos: Todo[];
@@ -86,13 +124,12 @@ export function runSmartyCommand(params: {
     };
   }
 
-  // 1. Cancellation / Correction ("this is not a task", "cancel", "never mind", "undo")
+  // 1. Cancellation / Correction
   if (
     /\b(not\s+a\s+task|isn't\s+a\s+task|cancel|never\s*mind|forget\s+it|stop)\b/i.test(
       lower
     )
   ) {
-    // Also check if they're simultaneously giving a reminder instruction for the last task
     const mins = extractMinutesList(text);
     const targetTask =
       params.todos.find((t) => t.id === params.lastTaskId) || params.todos[0];
@@ -136,19 +173,17 @@ export function runSmartyCommand(params: {
     }
   }
 
-  // 2. Small talk / Acknowledgements
-  if (
-    /^(hi|hello|hey|ok|okay|thanks|thank\s+you|cool|great|nice|bye|good\s*(morning|afternoon|evening))$/i.test(
-      lower
-    )
-  ) {
+  // 2. Multi-word Small Talk / Acknowledgements ("okay thank you", "got it", etc.)
+  if (isConversationalOrSmallTalk(lower)) {
     return {
       type: 'reply_only',
-      reply: "You're welcome! Let me know anytime you want to add or update a task.",
+      clearPending: true,
+      reply:
+        "You're welcome! Anytime you need to add a task, change a reminder, or check today's schedule, just say \"Hey Smarty\".",
     };
   }
 
-  // 3. Pending Category Selection (only accept a known category or short 1-2 word name)
+  // 3. Pending Category Selection
   if (params.pendingPrompt) {
     const matchedCat = params.categories.find(
       (c) => lower === c.toLowerCase() || lower.includes(c.toLowerCase())
@@ -174,10 +209,9 @@ export function runSmartyCommand(params: {
         reply: `Created "${parsed.title}" in ${chosenCat} for ${formatDueDateLabel(parsed.dueDate)}${timeNote}${parsed.dailyRepeat ? ' [Daily]' : ''}.`,
       };
     }
-    // Otherwise fall through to normal intent detection (don't trap user in category prompt!)
   }
 
-  // 4. Update Reminder / Reschedule Last Task (e.g. "before 5 minutes and 10 minutes remind me")
+  // 4. Update Reminder on Last Task
   const minsInText = extractMinutesList(text);
   const isReminderUpdate =
     minsInText.length > 0 &&
@@ -325,22 +359,21 @@ export function runSmartyCommand(params: {
     };
   }
 
-  // 11. Create Task (clean conversational filler like "I have a...", "remind me to...")
+  // 11. Guard: If there's no task/action cue at all, respond conversationally instead of forcing a task!
+  if (!hasExplicitTaskIntent(text)) {
+    return {
+      type: 'reply_only',
+      reply: `I heard "${text}". If you'd like to save that as a task, say "Add task ${text}" — or ask me to open a page or check today's tasks!`,
+    };
+  }
+
+  // 12. Create Task
   const cleanPrompt = text
     .replace(
       /^(?:add|create|schedule|remind\s+me\s+(?:to)?|new\s+task|i\s+have\s+(?:a|an)?|i\s+am\s+|please\s+)/gi,
       ''
     )
     .trim();
-
-  // If it's a question or very vague conversational phrase without task intent, ask instead of creating garbage
-  if (/\?$/.test(text) && !/\b(at|tomorrow|today|am|pm)\b/i.test(lower)) {
-    return {
-      type: 'reply_only',
-      reply:
-        "I'm not sure what you'd like me to do. Say something like \"Add meeting tomorrow 10 AM in Work\" or \"Open Analytics\".",
-    };
-  }
 
   const explicitCat = params.categories.find((c) =>
     new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(

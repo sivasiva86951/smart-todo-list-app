@@ -392,14 +392,15 @@ export function App() {
   );
 
   const handleSmartyCommand = useCallback(
-    (rawText: string) => {
+    async (rawText: string) => {
       const userMsg: SmartyMessage = {
         id: `u_${Date.now()}`,
         sender: 'user',
         text: rawText,
       };
+      setSmartyMessages((prev) => [...prev, userMsg]);
 
-      const action = runSmartyCommand({
+      let action = runSmartyCommand({
         input: rawText,
         todos,
         categories,
@@ -407,6 +408,91 @@ export function App() {
         pendingPrompt: smartyPendingPrompt,
         lastTaskId: smartyLastTaskId,
       });
+
+      // Optionally use LLM backend (/api/smarty-chat) when GEMINI_API_KEY or OPENAI_API_KEY is configured
+      if (!smartyPendingPrompt) {
+        try {
+          const llmRes = await fetch('/api/smarty-chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              input: rawText,
+              categories,
+              todos: todos.slice(0, 8),
+              history: smartyMessages.slice(-6),
+            }),
+          });
+          if (llmRes.ok) {
+            const data = (await llmRes.json()) as {
+              useLocalFallback?: boolean;
+              action?: {
+                type: string;
+                reply?: string;
+                prompt?: string;
+                title?: string;
+                dueDate?: string;
+                dueTime?: string | null;
+                category?: string;
+                dailyRepeat?: boolean;
+                tenMinBefore?: boolean;
+                fiveMinBefore?: boolean;
+                todoId?: string;
+                name?: string;
+                page?: string;
+                mode?: 'light' | 'dark';
+              };
+            };
+            const a = data.action;
+            if (a && a.type && a.reply) {
+              if (a.type === 'reply_only') {
+                action = { type: 'reply_only', clearPending: true, reply: a.reply };
+              } else if (a.type === 'ask_category' && a.prompt) {
+                action = { type: 'ask_category', prompt: a.prompt, reply: a.reply };
+              } else if (a.type === 'create_task' && a.title) {
+                action = {
+                  type: 'create_task',
+                  todoData: {
+                    title: a.title,
+                    dueDate: a.dueDate || todayISO,
+                    dueTime: a.dueTime || undefined,
+                    priority: 'medium',
+                    category: a.category || categories[0] || 'Work',
+                    dailyRepeat: Boolean(a.dailyRepeat),
+                    reminderTiming: a.dueTime ? 'custom' : 'none',
+                    customReminder: a.dueTime
+                      ? {
+                          previousDayEnabled: false,
+                          previousDayTime: settings.previousDayTime,
+                          sameDayEnabled: false,
+                          sameDayTime: settings.sameDayMorningTime,
+                          tenMinBefore: a.tenMinBefore ?? true,
+                          fiveMinBefore: a.fiveMinBefore ?? true,
+                        }
+                      : undefined,
+                  },
+                  reply: a.reply,
+                };
+              } else if (a.type === 'navigate' && a.page) {
+                action = {
+                  type: 'navigate',
+                  page: a.page as 'dashboard' | 'tasks' | 'calendar' | 'reminders' | 'analytics' | 'categories' | 'settings',
+                  reply: a.reply,
+                };
+              } else if (a.type === 'add_category' && a.name) {
+                action = { type: 'add_category', name: a.name, reply: a.reply };
+              } else if (a.type === 'complete_task' && a.todoId) {
+                action = { type: 'complete_task', todoId: a.todoId, reply: a.reply };
+              } else if (a.type === 'delete_task' && a.todoId) {
+                action = { type: 'delete_task', todoId: a.todoId, reply: a.reply };
+              } else if (a.type === 'theme' && a.mode) {
+                action = { type: 'theme', mode: a.mode, reply: a.reply };
+              }
+            }
+          }
+        } catch {
+          // Instant local fallback already computed
+        }
+      }
 
       if (action.type === 'ask_category') {
         setSmartyPendingPrompt(action.prompt);
@@ -456,7 +542,7 @@ export function App() {
           action.type === 'ask_category' ? categories : undefined,
       };
 
-      setSmartyMessages((prev) => [...prev, userMsg, botMsg]);
+      setSmartyMessages((prev) => [...prev, botMsg]);
       speakSmarty(action.reply);
     },
     [
@@ -465,6 +551,8 @@ export function App() {
       settings,
       smartyPendingPrompt,
       smartyLastTaskId,
+      smartyMessages,
+      todayISO,
       speakSmarty,
       handleAddCategory,
     ]
