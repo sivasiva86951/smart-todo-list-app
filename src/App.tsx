@@ -77,6 +77,7 @@ export function App() {
   );
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState<Priority>('medium');
+  const [quickCategory, setQuickCategory] = useState<Category>('Work');
   const [quickReminder, setQuickReminder] = useState<
     'same_day_before_9am' | 'previous_day' | 'both'
   >('same_day_before_9am');
@@ -248,7 +249,7 @@ export function App() {
       dueTime: parsed.dueTime,
       priority: quickPriority !== 'medium' ? quickPriority : parsed.priority,
       category:
-        selectedCategory === 'All' ? parsed.category : selectedCategory,
+        selectedCategory === 'All' ? quickCategory : selectedCategory,
       dailyRepeat: parsed.dailyRepeat,
       reminderTiming: useParsedTime ? 'custom' : quickReminder,
       customReminder: useParsedTime
@@ -292,6 +293,13 @@ export function App() {
         };
       })
     );
+  };
+
+  const handleChangeTaskCategory = (id: string, nextCategory: Category) => {
+    handleUpdateTodos((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, category: nextCategory } : t))
+    );
+    showToast(`Moved to ${nextCategory}`);
   };
 
   const handleDeleteTodo = (id: string) => {
@@ -692,6 +700,18 @@ export function App() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={quickCategory}
+                    onChange={(e) => setQuickCategory(e.target.value as Category)}
+                    aria-label="Category"
+                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
+                  >
+                    <option value="Work">Work</option>
+                    <option value="Personal">Personal</option>
+                    <option value="Health">Health</option>
+                    <option value="Errands">Errands</option>
+                    <option value="Other">Other</option>
+                  </select>
                   <select
                     value={quickPriority}
                     onChange={(e) => setQuickPriority(e.target.value as Priority)}
@@ -1125,45 +1145,70 @@ export function App() {
             </section>
 
             {/* Search & Filter Toolbar */}
-            <section className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="relative flex-1 flex items-center">
-                <span className="material-symbols-outlined text-[18px] text-light-outline absolute left-3 pointer-events-none">
-                  search
-                </span>
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search tasks, notes, or categories..."
-                  className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 pl-9 pr-3 py-2 text-sm outline-none focus:border-light-primary"
-                />
+            <section className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 p-3.5 flex flex-col gap-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="relative flex-1 flex items-center">
+                  <span className="material-symbols-outlined text-[18px] text-light-outline absolute left-3 pointer-events-none">
+                    search
+                  </span>
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search tasks, notes, or categories..."
+                    className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 pl-9 pr-3 py-2 text-sm outline-none focus:border-light-primary"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={priorityFilter}
+                    onChange={(e) =>
+                      setPriorityFilter(e.target.value as 'all' | Priority)
+                    }
+                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
+                  >
+                    <option value="all">All priorities</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) =>
+                      setStatusFilter(
+                        e.target.value as 'all' | 'pending' | 'completed'
+                      )
+                    }
+                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={priorityFilter}
-                  onChange={(e) =>
-                    setPriorityFilter(e.target.value as 'all' | Priority)
-                  }
-                  className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
-                >
-                  <option value="all">All priorities</option>
-                  <option value="high">High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
-                <select
-                  value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(
-                      e.target.value as 'all' | 'pending' | 'completed'
-                    )
-                  }
-                  className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
-                >
-                  <option value="all">All statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="completed">Completed</option>
-                </select>
+
+              {/* Category Filter Pills */}
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-light-outline-variant/40">
+                <span className="font-label text-[11px] font-semibold text-light-on-surface-variant mr-1 shrink-0">
+                  Category:
+                </span>
+                {(
+                  ['All', 'Work', 'Personal', 'Health', 'Errands', 'Other'] as const
+                ).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`shrink-0 rounded-full px-3 py-1 font-label text-xs font-semibold transition-colors ${
+                      selectedCategory === cat
+                        ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                        : 'bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant hover:bg-light-surface-container-high'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
               </div>
             </section>
 
@@ -1288,13 +1333,27 @@ export function App() {
                             : ''}
                         </span>
                       </div>
-                      <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-0.5">
+                      <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-1">
                         <span className="font-label text-[11px] text-light-on-surface-variant">
-                          Status
+                          Category
                         </span>
-                        <span className="font-title text-sm font-semibold">
-                          {inspectedTask.completed ? 'Completed' : 'Active'}
-                        </span>
+                        <select
+                          value={inspectedTask.category}
+                          onChange={(e) =>
+                            handleChangeTaskCategory(
+                              inspectedTask.id,
+                              e.target.value as Category
+                            )
+                          }
+                          aria-label="Change task category"
+                          className="rounded-md border border-light-outline-variant/70 bg-light-surface-container-lowest dark:bg-dark-surface-container-high px-2 py-1 font-title text-xs font-semibold outline-none focus:border-light-primary"
+                        >
+                          <option value="Work">Work</option>
+                          <option value="Personal">Personal</option>
+                          <option value="Health">Health</option>
+                          <option value="Errands">Errands</option>
+                          <option value="Other">Other</option>
+                        </select>
                       </div>
                     </div>
 

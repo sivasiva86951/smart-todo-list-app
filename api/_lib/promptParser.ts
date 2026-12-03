@@ -2,7 +2,8 @@ import { SyncedTodo } from './store';
 
 export function parseServerTaskPrompt(
   rawInput: string,
-  timezoneOffsetMinutes = -330
+  timezoneOffsetMinutes = -330,
+  explicitCategory?: string
 ): SyncedTodo {
   let text = String(rawInput || '').trim();
   const localNow = new Date(Date.now() - timezoneOffsetMinutes * 60 * 1000);
@@ -10,7 +11,7 @@ export function parseServerTaskPrompt(
   let dueTime: string | undefined;
   let dailyRepeat = false;
   let priority = 'medium';
-  let category = 'Work';
+  let category = explicitCategory || 'Work';
 
   if (/\b(recurring\s*daily|daily|every\s*day|everyday)\b/i.test(text)) {
     dailyRepeat = true;
@@ -23,13 +24,15 @@ export function parseServerTaskPrompt(
     priority = 'low';
   }
 
-  const lower = text.toLowerCase();
-  if (/\b(gym|doctor|dentist|run|workout|medicine|health)\b/i.test(lower)) {
-    category = 'Health';
-  } else if (/\b(buy|groceries|shop|errand|pickup)\b/i.test(lower)) {
-    category = 'Errands';
-  } else if (/\b(family|home|dinner|birthday|call)\b/i.test(lower)) {
-    category = 'Personal';
+  if (!explicitCategory) {
+    const lower = text.toLowerCase();
+    if (/\b(gym|doctor|dentist|run|workout|medicine|health)\b/i.test(lower)) {
+      category = 'Health';
+    } else if (/\b(buy|groceries|shop|errand|pickup)\b/i.test(lower)) {
+      category = 'Errands';
+    } else if (/\b(family|home|dinner|birthday|call)\b/i.test(lower)) {
+      category = 'Personal';
+    }
   }
 
   if (/\btomorrow\b/i.test(text)) {

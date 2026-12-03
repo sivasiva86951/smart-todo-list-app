@@ -11,7 +11,7 @@ const API_BASE =
   process.env.SMARTTODO_API_URL || 'https://remindly-todo-app.vercel.app';
 const DEFAULT_USER_ID = process.env.SMARTTODO_USER_ID || 'mcp_default_user';
 
-function parsePrompt(raw) {
+function parsePrompt(raw, explicitCategory) {
   let text = String(raw || '').trim();
   const now = new Date();
   let dueDate = now.toISOString().slice(0, 10);
@@ -54,7 +54,7 @@ function parsePrompt(raw) {
     title,
     dueDate,
     dueTime,
-    category: 'Work',
+    category: explicitCategory || 'Work',
     priority: 'medium',
     dailyRepeat,
     reminderTiming: dueTime ? 'custom' : 'same_day_before_9am',
@@ -109,7 +109,7 @@ rl.on('line', async (line) => {
           {
             name: 'create_task_from_prompt',
             description:
-              'Create a SmartTodo task from a natural-language prompt (e.g. "Client meeting Eve 6 Pm") with automatic 1 hour & 30 min before reminders.',
+              'Create a SmartTodo task from a natural-language prompt (e.g. "Client meeting Eve 6 Pm") with automatic 1 hour & 30 min before reminders. IMPORTANT: If the user did not specify a category (Work, Personal, Health, Errands, or Other), ALWAYS ask the user which category to assign before calling this tool.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -117,12 +117,18 @@ rl.on('line', async (line) => {
                   type: 'string',
                   description: 'Natural language task prompt',
                 },
+                category: {
+                  type: 'string',
+                  enum: ['Work', 'Personal', 'Health', 'Errands', 'Other'],
+                  description:
+                    'Category to assign this task to. Ask the user if not specified.',
+                },
                 userId: {
                   type: 'string',
                   description: 'Optional SmartTodo userId',
                 },
               },
-              required: ['prompt'],
+              required: ['prompt', 'category'],
             },
           },
         ],
@@ -135,8 +141,9 @@ rl.on('line', async (line) => {
     const toolName = params?.name;
     if (toolName === 'create_task_from_prompt') {
       const prompt = params?.arguments?.prompt || '';
+      const category = params?.arguments?.category;
       const userId = params?.arguments?.userId || DEFAULT_USER_ID;
-      const task = parsePrompt(prompt);
+      const task = parsePrompt(prompt, category);
 
       let synced = false;
       try {

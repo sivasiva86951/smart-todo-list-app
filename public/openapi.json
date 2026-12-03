@@ -27,6 +27,11 @@
                     "type": "string",
                     "description": "e.g. 'Client meeting Eve 6 Pm' or 'Daily standup 9:30 AM'"
                   },
+                  "category": {
+                    "type": "string",
+                    "enum": ["Work", "Personal", "Health", "Errands", "Other"],
+                    "description": "Category to assign. Ask the user which category if not specified."
+                  },
                   "userId": {
                     "type": "string",
                     "description": "Your SmartTodo Sync ID from Settings"

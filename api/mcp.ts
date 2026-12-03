@@ -51,14 +51,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           {
             name: 'create_task_from_prompt',
             description:
-              'Create a SmartTodo task from a natural-language prompt (e.g. "Client meeting Eve 6 Pm" or "Daily standup 9:30 AM") with 1h & 30m before reminders and daily recurrence.',
+              'Create a SmartTodo task from a natural-language prompt (e.g. "Client meeting Eve 6 Pm" or "Daily standup 9:30 AM") with 1h & 30m before reminders and daily recurrence. IMPORTANT: If the user did not specify a category (Work, Personal, Health, Errands, or Other), ALWAYS ask the user which category to assign before calling this tool.',
             inputSchema: {
               type: 'object',
               properties: {
                 prompt: { type: 'string', description: 'Natural language task prompt' },
+                category: {
+                  type: 'string',
+                  enum: ['Work', 'Personal', 'Health', 'Errands', 'Other'],
+                  description: 'Category to assign this task to. Ask the user if not specified.',
+                },
                 userId: { type: 'string', description: 'SmartTodo Sync ID' },
               },
-              required: ['prompt'],
+              required: ['prompt', 'category'],
             },
           },
           {
@@ -95,10 +100,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (toolName === 'create_task_from_prompt') {
       const prompt = String(args.prompt || '').trim();
+      const category = args.category ? String(args.category) : undefined;
       const existing = await getUserRecord(userId);
       const newTask = parseServerTaskPrompt(
         prompt,
-        existing?.timezoneOffsetMinutes ?? -330
+        existing?.timezoneOffsetMinutes ?? -330,
+        category
       );
 
       const record: UserSyncRecord = {

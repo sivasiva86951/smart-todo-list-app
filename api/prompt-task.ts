@@ -13,19 +13,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { prompt, userId = 'default_user', timezoneOffsetMinutes = -330 } =
-      (req.body || {}) as {
-        prompt?: string;
-        userId?: string;
-        timezoneOffsetMinutes?: number;
-      };
+    const {
+      prompt,
+      category,
+      userId = 'default_user',
+      timezoneOffsetMinutes = -330,
+    } = (req.body || {}) as {
+      prompt?: string;
+      category?: string;
+      userId?: string;
+      timezoneOffsetMinutes?: number;
+    };
 
     if (!prompt || !prompt.trim()) {
       return res.status(400).json({ error: 'prompt is required' });
     }
 
     const existing = await getUserRecord(userId);
-    const newTask = parseServerTaskPrompt(prompt, timezoneOffsetMinutes);
+    const newTask = parseServerTaskPrompt(prompt, timezoneOffsetMinutes, category);
 
     const record: UserSyncRecord = {
       userId,
