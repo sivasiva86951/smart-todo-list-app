@@ -2,18 +2,79 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@layer base {
-  :root {
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
-  }
+@theme {
+  --color-light-primary: #780026;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #9F1239;
+  --color-light-on-primary-container: #FFADB6;
+  --color-light-secondary: #9B4500;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FD8A42;
+  --color-light-tertiary: #004231;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #005C45;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-surface: #FBF9F4;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F5F3EE;
+  --color-light-surface-container: #F0EEE9;
+  --color-light-surface-container-high: #EAE8E3;
+  --color-light-surface-container-highest: #E4E2DD;
+  --color-light-on-surface: #1B1C19;
+  --color-light-on-surface-variant: #594143;
+  --color-light-outline: #8C7072;
+  --color-light-outline-variant: #E0BEC1;
+  --color-light-inverse-surface: #30312E;
+  --color-light-inverse-on-surface: #F2F1EC;
 
-  body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    -webkit-tap-highlight-color: transparent;
-  }
+  --color-dark-primary: #FFB2BA;
+  --color-dark-on-primary: #670020;
+  --color-dark-primary-container: #9F1239;
+  --color-dark-on-primary-container: #FFADB6;
+  --color-dark-secondary: #FFB68E;
+  --color-dark-on-secondary: #532200;
+  --color-dark-tertiary: #8BD5B8;
+  --color-dark-on-tertiary: #003829;
+  --color-dark-tertiary-container: #005C45;
+  --color-dark-error: #FFB4AB;
+  --color-dark-on-error: #690005;
+  --color-dark-error-container: #93000A;
+  --color-dark-on-error-container: #FFDAD6;
+  --color-dark-surface: #131411;
+  --color-dark-surface-container-lowest: #0E0E0C;
+  --color-dark-surface-container-low: #1B1C19;
+  --color-dark-surface-container: #1F201D;
+  --color-dark-surface-container-high: #2A2A27;
+  --color-dark-surface-container-highest: #343532;
+  --color-dark-on-surface: #E4E2DD;
+  --color-dark-on-surface-variant: #E0BEC1;
+  --color-dark-outline: #A8898C;
+  --color-dark-outline-variant: #594143;
+  --color-dark-inverse-surface: #E4E2DD;
+  --color-dark-inverse-on-surface: #30312E;
+
+  --font-display: "Space Grotesk", sans-serif;
+  --font-headline: "Space Grotesk", sans-serif;
+  --font-title: "Geist", sans-serif;
+  --font-body: "Geist", sans-serif;
+  --font-label: "Geist", sans-serif;
 }
 
-/* Custom subtle scrollbars */
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -33,21 +94,6 @@
   }
 }
 
-@keyframes fadeInScale {
-  from {
-    transform: scale(0.96);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
 .animate-slide-up {
-  animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.animate-fade-scale {
-  animation: fadeInScale 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideUp 0.22s cubic-bezier(0.2, 0, 0, 1);
 }

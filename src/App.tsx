@@ -1,32 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Bell,
-  BellRing,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  Inbox,
-  Moon,
-  Plus,
-  Search,
-  Settings,
-  Sparkles,
-  Sun,
-  X,
-} from 'lucide-react';
-import {
   Category,
-  FilterView,
   NotificationChannels,
+  Priority,
   ReminderSettings,
   Todo,
 } from './types/todo';
 import {
+  downloadTodoAsICS,
   formatDueDateLabel,
   formatTime12h,
+  getReminderBadgeText,
+  getReminderSlotsForTodo,
   getTodayISO,
-  getTomorrowISO,
   isOverdue,
+  toLocalISODate,
 } from './utils/dateUtils';
 import {
   getOrCreateUserId,
@@ -41,19 +29,24 @@ import {
 } from './utils/storage';
 import { syncWithBackend } from './utils/pushClient';
 import { useReminders } from './hooks/useReminders';
-import { TodoItem } from './components/TodoItem';
 import { TaskModal } from './components/TaskModal';
-import { ReminderSettingsModal } from './components/ReminderSettingsModal';
 import { NotificationDrawer } from './components/NotificationDrawer';
+import {
+  AnalyticsView,
+  CalendarView,
+  CategoriesView,
+  RemindersView,
+  SettingsView,
+} from './components/SmartViews';
 
-const CATEGORIES: ('All' | Category)[] = [
-  'All',
-  'Work',
-  'Personal',
-  'Health',
-  'Errands',
-  'Other',
-];
+type PageRoute =
+  | 'dashboard'
+  | 'tasks'
+  | 'calendar'
+  | 'reminders'
+  | 'analytics'
+  | 'categories'
+  | 'settings';
 
 export function App() {
   const [todos, setTodos] = useState<Todo[]>(() => loadTodos());
@@ -67,32 +60,48 @@ export function App() {
     useState<PushSubscription | null>(null);
   const [userId] = useState<string>(() => getOrCreateUserId());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
-  const [activeView, setActiveView] = useState<FilterView>('all');
+
+  const [page, setPage] = useState<PageRoute>('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<'All' | Category>(
     'All'
   );
-  const [searchQuery, setSearchQuery] = useState('');
-  const [quickTitle, setQuickTitle] = useState('');
-  const [quickDateMode, setQuickDateMode] = useState<'today' | 'tomorrow'>(
-    'today'
+
+  // Dashboard state
+  const [dashFilter, setDashFilter] = useState<'all' | 'pending' | 'overdue'>(
+    'all'
   );
-  const [quickReminderMode, setQuickReminderMode] = useState<
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickPriority, setQuickPriority] = useState<Priority>('medium');
+  const [quickReminder, setQuickReminder] = useState<
     'same_day_before_9am' | 'previous_day' | 'both'
   >('same_day_before_9am');
 
+  // My Tasks state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState<'all' | Priority>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'pending' | 'completed'
+  >('all');
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(
+    () => loadTodos()[0]?.id ?? null
+  );
+
+  // Modals & Toast
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<Todo | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  };
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     saveTheme(theme);
   }, [theme]);
 
@@ -138,6 +147,8 @@ export function App() {
     sendTestNotification,
   } = useReminders(todos, settings, handleUpdateSettings);
 
+  const todayISO = getTodayISO();
+
   const handleSaveTask = (
     data: Omit<Todo, 'id' | 'createdAt' | 'completed'>
   ) => {
@@ -146,683 +157,1260 @@ export function App() {
         prev.map((t) => (t.id === editingTodo.id ? { ...t, ...data } : t))
       );
       setEditingTodo(null);
+      showToast('Task updated');
     } else {
+      const id =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `todo_${Date.now()}`;
       const newTodo: Todo = {
         ...data,
-        id:
-          typeof crypto !== 'undefined' && crypto.randomUUID
-            ? crypto.randomUUID()
-            : `todo_${Date.now()}`,
+        id,
         completed: false,
         createdAt: new Date().toISOString(),
       };
       handleUpdateTodos((prev) => [newTodo, ...prev]);
+      setSelectedTaskId(id);
+      showToast('Task created');
     }
   };
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickTitle.trim()) return;
-    const dueDate =
-      quickDateMode === 'tomorrow' ? getTomorrowISO() : getTodayISO();
+    const id =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `todo_${Date.now()}`;
     const newTodo: Todo = {
-      id:
-        typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `todo_${Date.now()}`,
+      id,
       title: quickTitle.trim(),
-      dueDate,
-      priority: 'medium',
-      category: selectedCategory === 'All' ? 'Personal' : selectedCategory,
-      reminderTiming: quickReminderMode,
+      dueDate: todayISO,
+      priority: quickPriority,
+      category: selectedCategory === 'All' ? 'Work' : selectedCategory,
+      reminderTiming: quickReminder,
       customReminder: {
         previousDayEnabled:
-          quickReminderMode === 'previous_day' || quickReminderMode === 'both',
+          quickReminder === 'previous_day' || quickReminder === 'both',
         previousDayTime: settings.previousDayTime,
         sameDayEnabled:
-          quickReminderMode === 'same_day_before_9am' ||
-          quickReminderMode === 'both',
+          quickReminder === 'same_day_before_9am' || quickReminder === 'both',
         sameDayTime: settings.sameDayMorningTime,
       },
       completed: false,
       createdAt: new Date().toISOString(),
     };
     handleUpdateTodos((prev) => [newTodo, ...prev]);
+    setSelectedTaskId(id);
     setQuickTitle('');
+    showToast('Task added with smart reminder');
   };
 
   const handleToggleTodo = (id: string) => {
     handleUpdateTodos((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              completed: !t.completed,
-              completedAt: !t.completed ? new Date().toISOString() : undefined,
-            }
-          : t
-      )
+      prev.map((t) => {
+        if (t.id !== id) return t;
+        const nextDone = !t.completed;
+        showToast(nextDone ? 'Task completed — reminders paused' : 'Task reopened');
+        return {
+          ...t,
+          completed: nextDone,
+          completedAt: nextDone ? new Date().toISOString() : undefined,
+        };
+      })
     );
   };
 
   const handleDeleteTodo = (id: string) => {
     handleUpdateTodos((prev) => prev.filter((t) => t.id !== id));
+    if (selectedTaskId === id) setSelectedTaskId(null);
+    showToast('Task deleted');
   };
 
-  const today = getTodayISO();
-  const tomorrow = getTomorrowISO();
-
-  const counts = useMemo(() => {
-    const active = todos.filter((t) => !t.completed);
+  // KPIs
+  const kpis = useMemo(() => {
+    const todayTasks = todos.filter((t) => t.dueDate === todayISO);
+    const pending = todos.filter((t) => !t.completed);
+    const completed = todos.filter((t) => t.completed);
+    const overdue = todos.filter((t) => isOverdue(t));
+    const rate =
+      todos.length === 0
+        ? 0
+        : Math.round((completed.length / todos.length) * 100);
     return {
-      all: active.length,
-      today: active.filter((t) => t.dueDate === today || isOverdue(t)).length,
-      upcoming: active.filter((t) => t.dueDate > today).length,
-      reminders: active.filter((t) => t.reminderTiming !== 'none').length,
-      completed: todos.filter((t) => t.completed).length,
+      todayTotal: todayTasks.length,
+      todayRemaining: todayTasks.filter((t) => !t.completed).length,
+      pendingCount: pending.length,
+      completedCount: completed.length,
+      overdueCount: overdue.length,
+      rate,
     };
-  }, [todos, today]);
+  }, [todos, todayISO]);
 
-  const todayStats = useMemo(() => {
-    const todayTasks = todos.filter((t) => t.dueDate === today);
-    const done = todayTasks.filter((t) => t.completed).length;
-    const total = todayTasks.length;
-    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-    return { done, total, pct };
-  }, [todos, today]);
+  // Weekly Chart Data (Mon..Sun of current week)
+  const weeklyBars = useMemo(() => {
+    const now = new Date();
+    const mondayOffset = (now.getDay() + 6) % 7;
+    const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return labels.map((label, i) => {
+      const d = new Date(now);
+      d.setDate(now.getDate() - mondayOffset + i);
+      const iso = toLocalISODate(d);
+      const dayTodos = todos.filter((t) => t.dueDate === iso);
+      const done = dayTodos.filter((t) => t.completed).length;
+      const pct =
+        dayTodos.length === 0
+          ? 20
+          : Math.max(20, Math.round((done / dayTodos.length) * 100));
+      return {
+        label,
+        iso,
+        isToday: iso === todayISO,
+        isPast: iso < todayISO,
+        pct,
+      };
+    });
+  }, [todos, todayISO]);
 
-  const filteredTodos = useMemo(() => {
+  const dashboardTasks = useMemo(() => {
     return todos
-      .filter((todo) => {
-        if (activeView === 'completed') return todo.completed;
-        if (todo.completed) return false;
-        if (activeView === 'today')
-          return todo.dueDate === today || isOverdue(todo);
-        if (activeView === 'upcoming') return todo.dueDate > today;
-        if (activeView === 'reminders') return todo.reminderTiming !== 'none';
-        return true;
+      .filter((t) => {
+        if (dashFilter === 'pending') return !t.completed;
+        if (dashFilter === 'overdue') return isOverdue(t);
+        return t.dueDate === todayISO || isOverdue(t) || !t.completed;
       })
-      .filter((todo) =>
-        selectedCategory === 'All' ? true : todo.category === selectedCategory
+      .slice(0, 6);
+  }, [todos, dashFilter, todayISO]);
+
+  const upcomingReminderSlots = useMemo(() => {
+    return todos
+      .filter((t) => !t.completed && t.reminderTiming !== 'none')
+      .flatMap((t) =>
+        getReminderSlotsForTodo(t, settings).map((slot) => ({ todo: t, slot }))
       )
-      .filter((todo) => {
+      .sort((a, b) => a.slot.triggerAt.getTime() - b.slot.triggerAt.getTime())
+      .slice(0, 4);
+  }, [todos, settings]);
+
+  const filteredMasterTasks = useMemo(() => {
+    return todos
+      .filter((t) =>
+        selectedCategory === 'All' ? true : t.category === selectedCategory
+      )
+      .filter((t) =>
+        priorityFilter === 'all' ? true : t.priority === priorityFilter
+      )
+      .filter((t) =>
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'completed'
+            ? t.completed
+            : !t.completed
+      )
+      .filter((t) => {
         if (!searchQuery.trim()) return true;
         const q = searchQuery.toLowerCase();
         return (
-          todo.title.toLowerCase().includes(q) ||
-          (todo.notes || '').toLowerCase().includes(q) ||
-          todo.category.toLowerCase().includes(q)
+          t.title.toLowerCase().includes(q) ||
+          (t.notes || '').toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q)
         );
-      })
-      .sort((a, b) => {
-        if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
-        const prioRank = { high: 0, medium: 1, low: 2 };
-        return prioRank[a.priority] - prioRank[b.priority];
       });
-  }, [todos, activeView, selectedCategory, searchQuery, today]);
+  }, [todos, selectedCategory, priorityFilter, statusFilter, searchQuery]);
 
-  const groupedSections = useMemo(() => {
-    if (activeView === 'completed') {
-      return [{ label: 'Completed Tasks', items: filteredTodos }];
-    }
-    const overdueItems = filteredTodos.filter((t) => isOverdue(t));
-    const todayItems = filteredTodos.filter(
-      (t) => !isOverdue(t) && t.dueDate === today
-    );
-    const tomorrowItems = filteredTodos.filter(
-      (t) => !isOverdue(t) && t.dueDate === tomorrow
-    );
-    const laterItems = filteredTodos.filter(
-      (t) => !isOverdue(t) && t.dueDate > tomorrow
-    );
-
-    return [
-      { label: 'Overdue', items: overdueItems },
-      { label: 'Today', items: todayItems },
-      { label: 'Tomorrow', items: tomorrowItems },
-      { label: 'Upcoming', items: laterItems },
-    ].filter((g) => g.items.length > 0);
-  }, [filteredTodos, activeView, today, tomorrow]);
+  const inspectedTask =
+    filteredMasterTasks.find((t) => t.id === selectedTaskId) ||
+    filteredMasterTasks[0] ||
+    null;
 
   const navItems: {
-    id: FilterView;
+    id: PageRoute;
     label: string;
-    icon: typeof Inbox;
-    count: number;
+    icon: string;
+    badge?: number;
   }[] = [
-    { id: 'all', label: 'All Tasks', icon: Inbox, count: counts.all },
-    { id: 'today', label: 'Today', icon: CalendarDays, count: counts.today },
-    { id: 'upcoming', label: 'Upcoming', icon: Clock, count: counts.upcoming },
-    { id: 'reminders', label: 'Reminders', icon: Bell, count: counts.reminders },
+    { id: 'dashboard', label: 'Dashboard', icon: 'space_dashboard' },
+    { id: 'tasks', label: 'My tasks', icon: 'checklist', badge: kpis.pendingCount },
+    { id: 'calendar', label: 'Calendar', icon: 'calendar_month' },
     {
-      id: 'completed',
-      label: 'Completed',
-      icon: CheckCircle2,
-      count: counts.completed,
+      id: 'reminders',
+      label: 'Reminders',
+      icon: 'notifications_active',
+      badge: upcomingReminderSlots.length,
     },
+    { id: 'analytics', label: 'Analytics', icon: 'bar_chart' },
+    { id: 'categories', label: 'Categories', icon: 'folder_open' },
+    { id: 'settings', label: 'Settings', icon: 'tune' },
   ];
 
+  const nowFormatted = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+  const navigateTo = (next: PageRoute) => {
+    setPage(next);
+    setMobileMenuOpen(false);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
-      <div className="mx-auto flex min-h-screen max-w-6xl">
-        {/* Desktop Sidebar */}
-        <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200/80 bg-white/80 p-5 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-900/60 md:flex">
-          <div className="flex items-center justify-between pb-6">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25">
-                <BellRing className="h-5 w-5" />
-              </div>
-              <div>
-                <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  Remindly
-                </h1>
-                <p className="text-[11px] font-medium text-slate-400">
-                  Smart To-Do & Alerts
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Today Progress Card */}
-          <div className="mb-6 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-4 text-white shadow-lg shadow-indigo-500/20">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-indigo-100">
-                Today&apos;s Progress
+    <div className="min-h-screen flex flex-col lg:flex-row bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
+      {/* Mobile Top Bar */}
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label="Open navigation menu"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60"
+          >
+            <span className="material-symbols-outlined text-[20px]">
+              {mobileMenuOpen ? 'close' : 'menu'}
+            </span>
+          </button>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+              <span className="material-symbols-outlined text-[16px]">
+                task_alt
               </span>
-              <span className="text-sm font-bold">{todayStats.pct}%</span>
+            </span>
+            <span className="font-headline text-base font-bold">SmartTodo</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsNotificationsOpen(true)}
+            aria-label="Notifications"
+            className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/60"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              notifications
+            </span>
+            {activeReminders.length > 0 && (
+              <span className="absolute -top-1 -right-1 px-1 min-w-4 h-4 rounded-full bg-light-error text-light-on-error text-[10px] font-bold flex items-center justify-center">
+                {activeReminders.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            aria-label="Toggle theme"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/60"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {theme === 'dark' ? 'light_mode' : 'dark_mode'}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Persistent Sidebar Navigation */}
+      <aside
+        aria-label="Main navigation"
+        className={`${
+          mobileMenuOpen ? 'flex fixed inset-y-0 left-0 z-40 w-72 shadow-2xl' : 'hidden'
+        } lg:flex lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen flex-col justify-between bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant/60 dark:border-dark-outline-variant/60 p-5`}
+      >
+        <div className="flex flex-col gap-6 overflow-y-auto no-scrollbar">
+          {/* Brand Header */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+                <span className="material-symbols-outlined text-[18px]">
+                  task_alt
+                </span>
+              </span>
+              <div className="flex flex-col">
+                <span className="font-headline text-lg font-bold leading-none">
+                  SmartTodo
+                </span>
+                <span className="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Cloud Synced
+                </span>
+              </div>
             </div>
-            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/20">
-              <div
-                className="h-full rounded-full bg-white transition-all duration-500"
-                style={{ width: `${todayStats.pct}%` }}
-              />
-            </div>
-            <p className="mt-2 text-xs text-indigo-100">
-              {todayStats.done} of {todayStats.total} tasks completed today
-            </p>
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="Toggle theme"
+              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface-variant border border-light-outline-variant/60 hover:bg-light-surface-container transition-colors"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                {theme === 'dark' ? 'light_mode' : 'dark_mode'}
+              </span>
+            </button>
           </div>
 
-          {/* Nav Links */}
-          <nav className="space-y-1">
+          {/* Primary Nav */}
+          <nav className="flex flex-col gap-1">
             {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeView === item.id;
+              const active = page === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveView(item.id)}
-                  className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition-all ${
+                  onClick={() => navigateTo(item.id)}
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
                     active
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-                      : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800/70'
+                      ? 'bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary font-semibold'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
                   }`}
                 >
-                  <span className="flex items-center gap-3">
-                    <Icon className="h-4 w-4" />
-                    {item.label}
+                  <span className="flex items-center gap-2.5">
+                    <span className="material-symbols-outlined text-[18px]">
+                      {item.icon}
+                    </span>
+                    <span>{item.label}</span>
                   </span>
-                  <span
-                    className={`rounded-lg px-2 py-0.5 text-xs ${
-                      active
-                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/30 dark:text-indigo-200'
-                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                    }`}
-                  >
-                    {item.count}
-                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`font-label text-xs tabular-nums ${
+                        item.id === 'reminders' && item.badge > 0
+                          ? 'px-1.5 py-0.5 rounded-full bg-light-secondary/15 dark:bg-dark-secondary/15 text-light-secondary dark:text-dark-secondary'
+                          : ''
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Categories */}
-          <div className="mt-6">
-            <h3 className="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          {/* Categories Quick Filter */}
+          <div className="flex flex-col gap-2 pt-4 border-t border-light-outline-variant/50 dark:border-dark-outline-variant/50">
+            <span className="px-3 font-label text-[11px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Categories
-            </h3>
-            <div className="flex flex-wrap gap-1.5 px-2">
-              {CATEGORIES.map((cat) => (
+            </span>
+            <div className="flex flex-col gap-1">
+              {(
+                [
+                  { name: 'Work', dot: 'bg-light-primary dark:bg-dark-primary' },
+                  {
+                    name: 'Personal',
+                    dot: 'bg-light-secondary dark:bg-dark-secondary',
+                  },
+                  {
+                    name: 'Health',
+                    dot: 'bg-light-tertiary dark:bg-dark-tertiary',
+                  },
+                ] as { name: Category; dot: string }[]
+              ).map((cat) => (
                 <button
-                  key={cat}
+                  key={cat.name}
                   type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition-colors ${
-                    selectedCategory === cat
-                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-                  }`}
+                  onClick={() => {
+                    setSelectedCategory(
+                      selectedCategory === cat.name ? 'All' : cat.name
+                    );
+                    navigateTo('tasks');
+                  }}
+                  className="flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-xs transition-colors"
                 >
-                  {cat}
+                  <span className="flex items-center gap-2">
+                    <span className={`w-2 h-2 rounded-full ${cat.dot}`} />
+                    <span>{cat.name}</span>
+                  </span>
+                  <span className="font-label text-xs tabular-nums text-light-on-surface-variant">
+                    {
+                      todos.filter(
+                        (t) => !t.completed && t.category === cat.name
+                      ).length
+                    }
+                  </span>
                 </button>
               ))}
             </div>
           </div>
+        </div>
 
-          <div className="mt-auto pt-6">
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
-            >
-              <Settings className="h-4 w-4 text-indigo-500" />
-              Reminder Settings
-            </button>
+        {/* User Footer */}
+        <div className="pt-4 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-full bg-light-primary-container text-light-on-primary flex items-center justify-center font-headline text-xs font-bold shrink-0">
+              ST
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="font-title text-sm font-semibold truncate">
+                SmartTodo User
+              </span>
+              <span className="font-body text-xs text-light-on-surface-variant truncate">
+                {channels.emailAddress || 'Local + Vercel Sync'}
+              </span>
+            </div>
           </div>
-        </aside>
+          <button
+            type="button"
+            onClick={() => navigateTo('settings')}
+            aria-label="Settings"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-light-on-surface-variant hover:bg-light-surface-container"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              more_vert
+            </span>
+          </button>
+        </div>
+      </aside>
 
-        {/* Main Content */}
-        <main className="flex min-w-0 flex-1 flex-col pb-24 md:pb-10">
-          {/* Sticky Top Header */}
-          <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-slate-50/85 px-4 py-3.5 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/85 sm:px-6">
-            <div className="flex items-center justify-between gap-3">
-              {/* Mobile Brand + Title */}
-              <div className="flex items-center gap-2.5 md:hidden">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/20">
-                  <BellRing className="h-4 w-4" />
-                </div>
-                <div>
-                  <h1 className="text-base font-extrabold leading-tight text-slate-900 dark:text-white">
-                    Remindly
-                  </h1>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {todayStats.done}/{todayStats.total} done today
-                  </p>
-                </div>
-              </div>
-
-              {/* Desktop View Title */}
-              <div className="hidden md:block">
-                <h2 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                  {navItems.find((n) => n.id === activeView)?.label}
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Day-before ({formatTime12h(settings.previousDayTime)}) &
-                  morning ({formatTime12h(settings.sameDayMorningTime)})
-                  reminders active
+      {/* Main Workspace */}
+      <main className="flex-1 min-w-0 px-4 py-5 md:px-6 md:py-6 max-w-[1440px] mx-auto w-full pb-24 lg:pb-8">
+        {/* ================= DASHBOARD VIEW ================= */}
+        {page === 'dashboard' && (
+          <div className="flex flex-col gap-6">
+            {/* Greeting & CTA */}
+            <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <p className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {nowFormatted}
                 </p>
+                <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
+                  Welcome back
+                </h1>
               </div>
 
-              {/* Right Controls */}
-              <div className="flex items-center gap-2">
-                {/* Notification Bell */}
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsNotificationsOpen(true)}
-                  aria-label="Open notifications"
-                  className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 shadow-xs transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/80 font-label text-sm font-semibold hover:bg-light-surface-container-low"
                 >
-                  <Bell className="h-4 w-4" />
-                  {activeReminders.length > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm">
-                      {activeReminders.length}
-                    </span>
-                  )}
+                  <span className="material-symbols-outlined text-[18px]">
+                    notifications
+                  </span>
+                  <span>Alerts ({activeReminders.length})</span>
                 </button>
-
-                {/* Settings (Mobile) */}
-                <button
-                  type="button"
-                  onClick={() => setIsSettingsOpen(true)}
-                  aria-label="Reminder settings"
-                  className="flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 shadow-xs transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 md:hidden"
-                >
-                  <Settings className="h-4 w-4" />
-                </button>
-
-                {/* Theme Toggle */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
-                  }
-                  aria-label="Toggle theme"
-                  className="flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 shadow-xs transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                >
-                  {theme === 'dark' ? (
-                    <Sun className="h-4 w-4 text-amber-400" />
-                  ) : (
-                    <Moon className="h-4 w-4" />
-                  )}
-                </button>
-
-                {/* Desktop Add Button */}
                 <button
                   type="button"
                   onClick={() => {
                     setEditingTodo(null);
                     setIsTaskModalOpen(true);
                   }}
-                  className="hidden items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition-all hover:bg-indigo-700 active:scale-95 md:inline-flex"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-sm font-semibold transition-colors"
                 >
-                  <Plus className="h-4 w-4" />
-                  New Task
+                  <span className="material-symbols-outlined text-[18px]">
+                    add
+                  </span>
+                  <span>New task</span>
                 </button>
               </div>
-            </div>
+            </section>
 
-            {/* Mobile Horizontal Filter Tabs */}
-            <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1 md:hidden">
-              {navItems.map((item) => {
-                const active = activeView === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveView(item.id)}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                      active
-                        ? 'bg-indigo-600 text-white shadow-sm'
-                        : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800'
-                    }`}
-                  >
-                    {item.label}
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </header>
-
-          <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pt-5 sm:px-6">
-            {/* Permission Prompt Banner */}
-            {permissionState !== 'granted' && !bannerDismissed && (
-              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/80 p-4 dark:border-indigo-500/30 dark:bg-indigo-500/10 sm:flex-row sm:items-center">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
-                    <BellRing className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      Enable Reminder Notifications
-                    </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      Get alerted the day before or before 9:00 AM on your task
-                      due date.
-                    </p>
-                  </div>
+            {/* Quick Add Task Bar */}
+            <section className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 p-4">
+              <form
+                onSubmit={handleQuickAdd}
+                className="flex flex-col lg:flex-row lg:items-center gap-2.5"
+              >
+                <div className="relative flex-1 flex items-center">
+                  <span className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary absolute left-3 pointer-events-none">
+                    add_task
+                  </span>
+                  <input
+                    type="text"
+                    value={quickTitle}
+                    onChange={(e) => setQuickTitle(e.target.value)}
+                    placeholder='Quick add task... e.g. "Submit Q4 report at 5:00 PM"'
+                    className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 pl-10 pr-3 py-2.5 text-sm placeholder:text-light-outline focus:border-light-primary outline-none"
+                  />
                 </div>
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => setBannerDismissed(true)}
-                    className="rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-white/60 dark:text-slate-400"
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={quickPriority}
+                    onChange={(e) => setQuickPriority(e.target.value as Priority)}
+                    aria-label="Priority"
+                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
                   >
-                    Later
-                  </button>
-                  <button
-                    type="button"
-                    onClick={requestNotificationPermission}
-                    className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+                    <option value="medium">Medium priority</option>
+                    <option value="high">High priority</option>
+                    <option value="low">Low priority</option>
+                  </select>
+                  <select
+                    value={quickReminder}
+                    onChange={(e) =>
+                      setQuickReminder(
+                        e.target.value as
+                          | 'same_day_before_9am'
+                          | 'previous_day'
+                          | 'both'
+                      )
+                    }
+                    aria-label="Reminder timing"
+                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
                   >
-                    Allow Alerts
+                    <option value="same_day_before_9am">
+                      Same day ({formatTime12h(settings.sameDayMorningTime)})
+                    </option>
+                    <option value="previous_day">
+                      Day before ({formatTime12h(settings.previousDayTime)})
+                    </option>
+                    <option value="both">Both reminders</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-sm font-semibold transition-colors"
+                  >
+                    Add task
                   </button>
                 </div>
+              </form>
+            </section>
+
+            {/* KPI Summary Strip */}
+            <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+              <button
+                type="button"
+                onClick={() => navigateTo('tasks')}
+                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-primary/50 transition-colors"
+              >
+                <header className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                    Today&apos;s tasks
+                  </span>
+                  <span className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary">
+                    today
+                  </span>
+                </header>
+                <div className="flex items-baseline justify-between gap-2 w-full">
+                  <p className="font-headline text-3xl font-semibold tabular-nums">
+                    {kpis.todayTotal}
+                  </p>
+                  <span className="font-label text-[11px] text-light-on-surface-variant tabular-nums">
+                    {kpis.todayRemaining} remaining
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigateTo('tasks')}
+                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-primary/50 transition-colors"
+              >
+                <header className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                    Pending tasks
+                  </span>
+                  <span className="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary">
+                    pending_actions
+                  </span>
+                </header>
+                <div className="flex items-baseline justify-between gap-2 w-full">
+                  <p className="font-headline text-3xl font-semibold tabular-nums">
+                    {kpis.pendingCount}
+                  </p>
+                  <span className="font-label text-[11px] text-light-on-surface-variant">
+                    Active queue
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigateTo('analytics')}
+                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-primary/50 transition-colors"
+              >
+                <header className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                    Completed
+                  </span>
+                  <span className="material-symbols-outlined text-[18px] text-light-tertiary dark:text-dark-tertiary">
+                    verified
+                  </span>
+                </header>
+                <div className="flex items-baseline justify-between gap-2 w-full">
+                  <p className="font-headline text-3xl font-semibold tabular-nums">
+                    {kpis.completedCount}
+                  </p>
+                  <span className="font-label text-[11px] text-light-tertiary dark:text-dark-tertiary tabular-nums">
+                    {kpis.rate}% rate
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDashFilter('overdue')}
+                className="text-left rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-2 hover:border-light-error/50 transition-colors"
+              >
+                <header className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                    Overdue
+                  </span>
+                  <span className="material-symbols-outlined text-[18px] text-light-error dark:text-dark-error">
+                    schedule
+                  </span>
+                </header>
+                <div className="flex items-baseline justify-between gap-2 w-full">
+                  <p className="font-headline text-3xl font-semibold text-light-error dark:text-dark-error tabular-nums">
+                    {kpis.overdueCount}
+                  </p>
+                  <span className="font-label text-[11px] text-light-error dark:text-dark-error">
+                    {kpis.overdueCount > 0 ? 'Needs attention' : 'All clear'}
+                  </span>
+                </div>
+              </button>
+            </section>
+
+            {/* Bento Grid */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Left 7 cols */}
+              <div className="lg:col-span-7 flex flex-col gap-4">
+                <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-4">
+                  <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-headline text-lg font-semibold">
+                        Today&apos;s tasks
+                      </h2>
+                      <p className="font-body text-xs text-light-on-surface-variant">
+                        Click checkbox to complete • Tap title to customize
+                        reminder time
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 p-1 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container">
+                      {(['all', 'pending', 'overdue'] as const).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setDashFilter(f)}
+                          className={`px-2.5 py-1 rounded-md font-label text-xs font-medium capitalize ${
+                            dashFilter === f
+                              ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface'
+                              : 'text-light-on-surface-variant'
+                          }`}
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  </header>
+
+                  {dashboardTasks.length === 0 ? (
+                    <p className="text-sm text-light-on-surface-variant py-6 text-center">
+                      No tasks match this filter.
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col gap-2">
+                      {dashboardTasks.map((t) => {
+                        const overdue = isOverdue(t);
+                        return (
+                          <li
+                            key={t.id}
+                            className={`flex items-start justify-between gap-3 p-3 rounded-lg border transition-colors ${
+                              t.completed
+                                ? 'bg-light-surface-container-low/30 dark:bg-dark-surface-container/30 border-light-outline-variant/40 opacity-75'
+                                : overdue
+                                  ? 'bg-light-error-container/25 dark:bg-dark-error-container/20 border-light-error/25'
+                                  : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container/60 border-light-outline-variant/50 hover:border-light-primary/40'
+                            }`}
+                          >
+                            <div className="flex items-start gap-3 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleTodo(t.id)}
+                                aria-label="Toggle task complete"
+                                className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                  t.completed
+                                    ? 'bg-light-tertiary border-light-tertiary text-light-on-tertiary'
+                                    : overdue
+                                      ? 'border-light-error'
+                                      : 'border-light-outline hover:border-light-primary'
+                                }`}
+                              >
+                                {t.completed && (
+                                  <span className="material-symbols-outlined text-[14px]">
+                                    check
+                                  </span>
+                                )}
+                              </button>
+                              <div
+                                onClick={() => {
+                                  setEditingTodo(t);
+                                  setIsTaskModalOpen(true);
+                                }}
+                                className="cursor-pointer flex flex-col gap-0.5 min-w-0"
+                              >
+                                <span
+                                  className={`font-title text-sm font-semibold ${
+                                    t.completed ? 'line-through opacity-60' : ''
+                                  }`}
+                                >
+                                  {t.title}
+                                </span>
+                                <div className="flex flex-wrap items-center gap-2 font-label text-[11px] text-light-on-surface-variant tabular-nums">
+                                  <span
+                                    className={
+                                      overdue
+                                        ? 'text-light-error font-semibold'
+                                        : ''
+                                    }
+                                  >
+                                    {formatDueDateLabel(t.dueDate)}
+                                    {t.dueTime
+                                      ? ` • ${formatTime12h(t.dueTime)}`
+                                      : ''}
+                                  </span>
+                                  <span>•</span>
+                                  <span>{t.category}</span>
+                                  {!t.completed && (
+                                    <>
+                                      <span>•</span>
+                                      <span>
+                                        {getReminderBadgeText(t, settings)}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-label text-[11px] font-medium capitalize shrink-0 ${
+                                t.completed
+                                  ? 'bg-light-tertiary/15 text-light-tertiary dark:text-dark-tertiary'
+                                  : t.priority === 'high'
+                                    ? 'bg-light-primary/10 text-light-primary dark:text-dark-primary'
+                                    : 'bg-light-surface-container-high text-light-on-surface-variant'
+                              }`}
+                            >
+                              {t.completed ? 'Done' : t.priority}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </article>
+
+                {/* Weekly Productivity Chart */}
+                <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-4">
+                  <header className="flex items-center justify-between">
+                    <div>
+                      <h2 className="font-headline text-lg font-semibold">
+                        Weekly productivity
+                      </h2>
+                      <p className="font-body text-xs text-light-on-surface-variant">
+                        Tasks completed vs. scheduled this week
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-headline text-2xl font-bold text-light-tertiary dark:text-dark-tertiary tabular-nums">
+                        {kpis.rate}%
+                      </span>
+                      <p className="font-label text-[11px] text-light-on-surface-variant">
+                        Completion
+                      </p>
+                    </div>
+                  </header>
+
+                  <div className="grid grid-cols-7 gap-2 items-end h-36 pt-4 border-b border-light-outline-variant/50 pb-2">
+                    {weeklyBars.map((bar) => (
+                      <div
+                        key={bar.label}
+                        className="flex flex-col items-center gap-1.5 h-full justify-end"
+                      >
+                        <div
+                          className={`w-full max-w-[32px] rounded-t transition-all ${
+                            bar.isToday
+                              ? 'bg-light-primary dark:bg-dark-primary'
+                              : bar.isPast
+                                ? 'bg-light-tertiary dark:bg-dark-tertiary'
+                                : 'bg-light-surface-container-highest dark:bg-dark-surface-container-highest'
+                          }`}
+                          style={{ height: `${bar.pct}%` }}
+                        />
+                        <span
+                          className={`font-label text-[11px] ${
+                            bar.isToday
+                              ? 'font-bold text-light-primary dark:text-dark-primary'
+                              : 'text-light-on-surface-variant'
+                          }`}
+                        >
+                          {bar.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </article>
               </div>
-            )}
 
-            {/* Search & Quick Add */}
-            <div className="space-y-3">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              {/* Right 5 cols: Upcoming Reminders */}
+              <div className="lg:col-span-5 flex flex-col gap-4">
+                <article className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-4">
+                  <header className="flex items-center justify-between">
+                    <div>
+                      <h2 className="font-headline text-lg font-semibold">
+                        Upcoming reminders
+                      </h2>
+                      <p className="font-body text-xs text-light-on-surface-variant">
+                        Email, WhatsApp, SMS &amp; Web Push queue
+                      </p>
+                    </div>
+                    <span className="font-label text-xs px-2 py-0.5 rounded-full bg-light-secondary/15 text-light-secondary dark:text-dark-secondary tabular-nums">
+                      {upcomingReminderSlots.length} queued
+                    </span>
+                  </header>
+
+                  {upcomingReminderSlots.length === 0 ? (
+                    <p className="text-sm text-light-on-surface-variant py-6 text-center">
+                      No upcoming reminders queued.
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-2.5">
+                      {upcomingReminderSlots.map(({ todo, slot }) => (
+                        <div
+                          key={slot.key}
+                          className="p-3 rounded-lg bg-light-surface-container-low/70 dark:bg-dark-surface-container/70 border border-light-outline-variant/50 flex flex-col gap-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-title text-sm font-semibold">
+                                {todo.title}
+                              </span>
+                              <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
+                                {slot.label}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingTodo(todo);
+                                setIsTaskModalOpen(true);
+                              }}
+                              className="text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline"
+                            >
+                              Edit time
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('settings')}
+                    className="w-full py-2 rounded-lg border border-light-outline-variant/70 text-xs font-semibold hover:bg-light-surface-container-low transition-colors"
+                  >
+                    Configure Email / WhatsApp / SMS
+                  </button>
+                </article>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* ================= MY TASKS MASTER-DETAIL VIEW ================= */}
+        {page === 'tasks' && (
+          <div className="flex flex-col gap-6">
+            <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <p className="font-label text-xs font-medium text-light-on-surface-variant">
+                  Task workspace • Tap any task to inspect or edit custom reminders
+                </p>
+                <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
+                  My tasks
+                </h1>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTodo(null);
+                  setIsTaskModalOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-sm font-semibold"
+              >
+                <span className="material-symbols-outlined text-[18px]">add</span>
+                <span>Create task</span>
+              </button>
+            </section>
+
+            {/* Search & Filter Toolbar */}
+            <section className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="relative flex-1 flex items-center">
+                <span className="material-symbols-outlined text-[18px] text-light-outline absolute left-3 pointer-events-none">
+                  search
+                </span>
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search tasks, notes, or categories..."
-                  className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 shadow-xs outline-none transition-all focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+                  className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 pl-9 pr-3 py-2 text-sm outline-none focus:border-light-primary"
                 />
               </div>
-
-              {/* Mobile Category Chips */}
-              <div className="no-scrollbar flex gap-1.5 overflow-x-auto md:hidden">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`shrink-0 rounded-xl px-3 py-1 text-xs font-semibold transition-colors ${
-                      selectedCategory === cat
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                        : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-
-              {/* Quick Add Card */}
-              {activeView !== 'completed' && (
-                <form
-                  onSubmit={handleQuickAdd}
-                  className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-500/10 dark:border-slate-800 dark:bg-slate-900"
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={priorityFilter}
+                  onChange={(e) =>
+                    setPriorityFilter(e.target.value as 'all' | Priority)
+                  }
+                  className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
                 >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={quickTitle}
-                      onChange={(e) => setQuickTitle(e.target.value)}
-                      placeholder="Add a task quickly..."
-                      className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!quickTitle.trim()}
-                      className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-indigo-700 disabled:opacity-40"
-                    >
-                      Add
-                    </button>
-                  </div>
-                  <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 pt-2 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setQuickDateMode((m) =>
-                          m === 'today' ? 'tomorrow' : 'today'
-                        )
-                      }
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
-                    >
-                      <CalendarDays className="h-3 w-3 text-indigo-500" />
-                      {quickDateMode === 'today' ? 'Due: Today' : 'Due: Tomorrow'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setQuickReminderMode((r) =>
-                          r === 'same_day_before_9am'
-                            ? 'previous_day'
-                            : r === 'previous_day'
-                              ? 'both'
-                              : 'same_day_before_9am'
-                        )
-                      }
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
-                    >
-                      <Bell className="h-3 w-3" />
-                      {quickReminderMode === 'same_day_before_9am'
-                        ? `Alert: Same day (${formatTime12h(settings.sameDayMorningTime)})`
-                        : quickReminderMode === 'previous_day'
-                          ? `Alert: Day before (${formatTime12h(settings.previousDayTime)})`
-                          : 'Alert: Both'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingTodo(null);
-                        setIsTaskModalOpen(true);
-                      }}
-                      className="ml-auto shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300"
-                    >
-                      Custom time...
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-
-            {/* Task Groups */}
-            {groupedSections.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-white/50 py-16 text-center dark:border-slate-800 dark:bg-slate-900/30">
-                <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500 dark:bg-indigo-500/15 dark:text-indigo-300">
-                  <Sparkles className="h-7 w-7" />
-                </div>
-                <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                  No tasks here
-                </h3>
-                <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
-                  Tap &ldquo;New Task&rdquo; to schedule a task with a
-                  previous-day or before-9 AM reminder.
-                </p>
+                  <option value="all">All priorities</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+                <select
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(
+                      e.target.value as 'all' | 'pending' | 'completed'
+                    )
+                  }
+                  className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
+                >
+                  <option value="all">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="completed">Completed</option>
+                </select>
               </div>
-            ) : (
-              <div className="space-y-6">
-                {groupedSections.map((group) => (
-                  <section key={group.label}>
-                    <div className="mb-2.5 flex items-center justify-between px-1">
-                      <h3
-                        className={`text-xs font-bold uppercase tracking-wider ${
-                          group.label === 'Overdue'
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}
-                      >
-                        {group.label}
-                      </h3>
-                      <span className="text-xs font-semibold text-slate-400">
-                        {group.items.length}
-                      </span>
-                    </div>
-                    <div className="space-y-2.5">
-                      {group.items.map((todo) => (
-                        <TodoItem
-                          key={todo.id}
-                          todo={todo}
-                          settings={settings}
-                          onToggle={handleToggleTodo}
-                          onEdit={(t) => {
-                            setEditingTodo(t);
+            </section>
+
+            {/* Master-Detail Split */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <article className="lg:col-span-7 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-3">
+                <header className="flex items-center justify-between">
+                  <h2 className="font-headline text-lg font-semibold">
+                    Tasks {selectedCategory !== 'All' ? `• ${selectedCategory}` : ''}
+                  </h2>
+                  <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
+                    {filteredMasterTasks.length} tasks
+                  </span>
+                </header>
+
+                {filteredMasterTasks.length === 0 ? (
+                  <p className="text-sm text-light-on-surface-variant py-8 text-center">
+                    No tasks found.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {filteredMasterTasks.map((t) => {
+                      const selected = inspectedTask?.id === t.id;
+                      return (
+                        <li
+                          key={t.id}
+                          onClick={() => setSelectedTaskId(t.id)}
+                          className={`cursor-pointer p-3 rounded-lg border flex items-start justify-between gap-3 transition-colors ${
+                            selected
+                              ? 'bg-light-primary/5 dark:bg-dark-primary/10 border-light-primary/40'
+                              : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container/60 border-light-outline-variant/50 hover:border-light-primary/30'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={t.completed}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                handleToggleTodo(t.id);
+                              }}
+                              className="mt-1 rounded text-light-primary"
+                            />
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <span
+                                className={`font-title text-sm font-semibold ${
+                                  t.completed ? 'line-through opacity-60' : ''
+                                }`}
+                              >
+                                {t.title}
+                              </span>
+                              <span className="font-label text-xs text-light-on-surface-variant tabular-nums">
+                                {formatDueDateLabel(t.dueDate)}
+                                {t.dueTime ? ` • ${formatTime12h(t.dueTime)}` : ''}{' '}
+                                • {t.category}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high font-label text-[11px] capitalize shrink-0">
+                            {t.priority}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </article>
+
+              {/* Task Inspector */}
+              <aside className="lg:col-span-5 rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col gap-4">
+                {!inspectedTask ? (
+                  <p className="text-sm text-light-on-surface-variant py-8 text-center">
+                    Select a task to view details.
+                  </p>
+                ) : (
+                  <>
+                    <header className="flex items-start justify-between gap-2 pb-3 border-b border-light-outline-variant/50">
+                      <div className="flex flex-col gap-1">
+                        <span className="font-label text-xs font-medium text-light-primary dark:text-dark-primary">
+                          Task detail • {inspectedTask.category}
+                        </span>
+                        <h2 className="font-headline text-lg font-semibold">
+                          {inspectedTask.title}
+                        </h2>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTodo(inspectedTask);
                             setIsTaskModalOpen(true);
                           }}
-                          onDelete={handleDeleteTodo}
-                        />
-                      ))}
+                          title="Edit task"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-light-surface-container"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">
+                            edit
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTodo(inspectedTask.id)}
+                          title="Delete task"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-light-error hover:bg-light-error-container/30"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">
+                            delete
+                          </span>
+                        </button>
+                      </div>
+                    </header>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-0.5">
+                        <span className="font-label text-[11px] text-light-on-surface-variant">
+                          Due date &amp; time
+                        </span>
+                        <span className="font-title text-sm font-semibold tabular-nums">
+                          {formatDueDateLabel(inspectedTask.dueDate)}
+                          {inspectedTask.dueTime
+                            ? ` • ${formatTime12h(inspectedTask.dueTime)}`
+                            : ''}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container flex flex-col gap-0.5">
+                        <span className="font-label text-[11px] text-light-on-surface-variant">
+                          Status
+                        </span>
+                        <span className="font-title text-sm font-semibold">
+                          {inspectedTask.completed ? 'Completed' : 'Active'}
+                        </span>
+                      </div>
                     </div>
-                  </section>
-                ))}
-              </div>
-            )}
+
+                    {inspectedTask.notes && (
+                      <div className="flex flex-col gap-1">
+                        <span className="font-label text-xs font-semibold">
+                          Notes
+                        </span>
+                        <p className="font-body text-sm text-light-on-surface-variant">
+                          {inspectedTask.notes}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant/40">
+                      <div className="flex items-center justify-between">
+                        <span className="font-label text-xs font-semibold">
+                          Scheduled reminders
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTodo(inspectedTask);
+                            setIsTaskModalOpen(true);
+                          }}
+                          className="font-label text-xs font-semibold text-light-primary dark:text-dark-primary hover:underline"
+                        >
+                          Customize time
+                        </button>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        {getReminderSlotsForTodo(inspectedTask, settings).map(
+                          (slot) => (
+                            <div
+                              key={slot.key}
+                              className="flex items-center justify-between px-3 py-2 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container text-xs"
+                            >
+                              <span>{slot.label}</span>
+                              <span className="text-light-tertiary dark:text-dark-tertiary font-semibold">
+                                Scheduled
+                              </span>
+                            </div>
+                          )
+                        )}
+                      </div>
+                      {inspectedTask.reminderTiming !== 'none' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadTodoAsICS(inspectedTask, settings)
+                          }
+                          className="mt-1 py-2 rounded-lg border border-light-outline-variant/70 text-xs font-semibold hover:bg-light-surface-container-low"
+                        >
+                          Export to Phone Calendar (.ics)
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </aside>
+            </section>
           </div>
-        </main>
-      </div>
+        )}
+
+        {page === 'calendar' && (
+          <CalendarView
+            todos={todos}
+            onNewTask={() => {
+              setEditingTodo(null);
+              setIsTaskModalOpen(true);
+            }}
+            onEditTask={(t) => {
+              setEditingTodo(t);
+              setIsTaskModalOpen(true);
+            }}
+          />
+        )}
+
+        {page === 'reminders' && (
+          <RemindersView
+            todos={todos}
+            settings={settings}
+            channels={channels}
+            activeReminders={activeReminders}
+            permissionState={permissionState}
+            onDismissReminder={dismissReminder}
+            onDismissAll={dismissAll}
+            onNewTask={() => {
+              setEditingTodo(null);
+              setIsTaskModalOpen(true);
+            }}
+            onOpenSettings={() => navigateTo('settings')}
+          />
+        )}
+
+        {page === 'analytics' && <AnalyticsView todos={todos} />}
+
+        {page === 'categories' && (
+          <CategoriesView
+            todos={todos}
+            onSelectCategory={(cat) => {
+              setSelectedCategory(cat);
+              navigateTo('tasks');
+            }}
+          />
+        )}
+
+        {page === 'settings' && (
+          <SettingsView
+            settings={settings}
+            channels={channels}
+            pushSubscription={pushSubscription}
+            permissionState={permissionState}
+            onUpdateSettings={handleUpdateSettings}
+            onUpdateChannels={handleUpdateChannels}
+            onUpdatePushSubscription={setPushSubscription}
+            onRequestPermission={requestNotificationPermission}
+            onSendLocalTest={sendTestNotification}
+          />
+        )}
+      </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav
-        style={{ paddingBottom: 'var(--safe-bottom)' }}
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200/80 bg-white/95 px-2 py-2 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900/95 md:hidden"
-      >
+      <nav className="lg:hidden fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 bg-light-surface-container-low/95 dark:bg-dark-surface-container-low/95 backdrop-blur-md px-2 py-2">
         <button
           type="button"
-          onClick={() => setActiveView('today')}
-          className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[11px] font-semibold ${
-            activeView === 'today'
-              ? 'text-indigo-600 dark:text-indigo-400'
-              : 'text-slate-500 dark:text-slate-400'
+          onClick={() => navigateTo('dashboard')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-semibold ${
+            page === 'dashboard'
+              ? 'text-light-primary dark:text-dark-primary'
+              : 'text-light-on-surface-variant'
           }`}
         >
-          <CalendarDays className="h-5 w-5" />
-          Today
+          <span className="material-symbols-outlined text-[20px]">
+            space_dashboard
+          </span>
+          <span>Home</span>
         </button>
-
         <button
           type="button"
-          onClick={() => setActiveView('all')}
-          className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[11px] font-semibold ${
-            activeView === 'all'
-              ? 'text-indigo-600 dark:text-indigo-400'
-              : 'text-slate-500 dark:text-slate-400'
+          onClick={() => navigateTo('tasks')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-semibold ${
+            page === 'tasks'
+              ? 'text-light-primary dark:text-dark-primary'
+              : 'text-light-on-surface-variant'
           }`}
         >
-          <Inbox className="h-5 w-5" />
-          All
+          <span className="material-symbols-outlined text-[20px]">
+            checklist
+          </span>
+          <span>Tasks</span>
         </button>
-
         <button
           type="button"
           onClick={() => {
             setEditingTodo(null);
             setIsTaskModalOpen(true);
           }}
-          aria-label="Add new task"
-          className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/35 transition-transform active:scale-90"
+          aria-label="New task"
+          className="-mt-6 flex h-13 w-13 items-center justify-center rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-lg"
         >
-          <Plus className="h-6 w-6" />
+          <span className="material-symbols-outlined text-[24px]">add</span>
         </button>
-
         <button
           type="button"
-          onClick={() => setIsNotificationsOpen(true)}
-          className="relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+          onClick={() => navigateTo('reminders')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-semibold ${
+            page === 'reminders'
+              ? 'text-light-primary dark:text-dark-primary'
+              : 'text-light-on-surface-variant'
+          }`}
         >
-          <Bell className="h-5 w-5" />
-          Alerts
-          {activeReminders.length > 0 && (
-            <span className="absolute right-2 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
-              {activeReminders.length}
-            </span>
-          )}
+          <span className="material-symbols-outlined text-[20px]">
+            notifications_active
+          </span>
+          <span>Reminders</span>
         </button>
-
         <button
           type="button"
-          onClick={() => setIsSettingsOpen(true)}
-          className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+          onClick={() => navigateTo('settings')}
+          className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-semibold ${
+            page === 'settings'
+              ? 'text-light-primary dark:text-dark-primary'
+              : 'text-light-on-surface-variant'
+          }`}
         >
-          <Settings className="h-5 w-5" />
-          Settings
+          <span className="material-symbols-outlined text-[20px]">tune</span>
+          <span>Settings</span>
         </button>
       </nav>
 
-      {/* Live Reminder Toast */}
-      {latestToast && (
-        <div className="fixed bottom-20 left-4 right-4 z-50 mx-auto max-w-md animate-slide-up md:bottom-6 md:left-auto md:right-6">
-          <div className="flex items-start gap-3 rounded-2xl border border-indigo-200 bg-white p-4 shadow-2xl dark:border-indigo-500/40 dark:bg-slate-900">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
-              <BellRing className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                {latestToast.kind === 'previous_day'
-                  ? 'Previous Day Reminder'
-                  : 'Morning Reminder (Before 9 AM)'}
-              </p>
-              <p className="mt-0.5 truncate text-sm font-bold text-slate-900 dark:text-white">
-                {latestToast.title}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Due {formatDueDateLabel(latestToast.dueDate)}
-                {latestToast.dueTime
-                  ? ` at ${formatTime12h(latestToast.dueTime)}`
-                  : ''}
-              </p>
-            </div>
+      {/* Toast Notification */}
+      {(toastMsg || latestToast) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 lg:bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-lg bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface shadow-lg"
+        >
+          <span className="material-symbols-outlined text-[18px] text-light-tertiary dark:text-dark-tertiary">
+            check_circle
+          </span>
+          <span className="font-body text-sm">
+            {latestToast ? `Reminder: ${latestToast.title}` : toastMsg}
+          </span>
+          {latestToast && (
             <button
               type="button"
               onClick={clearToast}
-              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="ml-2 text-xs underline"
             >
-              <X className="h-4 w-4" />
+              Dismiss
             </button>
-          </div>
+          )}
         </div>
       )}
 
@@ -836,20 +1424,6 @@ export function App() {
           setEditingTodo(null);
         }}
         onSave={handleSaveTask}
-      />
-
-      <ReminderSettingsModal
-        isOpen={isSettingsOpen}
-        settings={settings}
-        channels={channels}
-        pushSubscription={pushSubscription}
-        permissionState={permissionState}
-        onClose={() => setIsSettingsOpen(false)}
-        onUpdateSettings={handleUpdateSettings}
-        onUpdateChannels={handleUpdateChannels}
-        onUpdatePushSubscription={setPushSubscription}
-        onRequestPermission={requestNotificationPermission}
-        onSendTest={sendTestNotification}
       />
 
       <NotificationDrawer
