@@ -42,14 +42,33 @@ export function useReminders(
       ) {
         return;
       }
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker
+          .getRegistration('/sw.js')
+          .then((reg) => {
+            if (reg) {
+              return reg.showNotification(title, {
+                body,
+                tag,
+                icon: '/manifest.json',
+                requireInteraction: true,
+              });
+            }
+            new Notification(title, { body, tag });
+          })
+          .catch(() => {
+            try {
+              new Notification(title, { body, tag });
+            } catch {
+              // Ignore
+            }
+          });
+        return;
+      }
       try {
-        new Notification(title, {
-          body,
-          tag,
-          icon: '/favicon.ico',
-        });
+        new Notification(title, { body, tag });
       } catch {
-        // Some mobile browsers require ServiceWorkerRegistration.showNotification
+        // Ignore
       }
     },
     [settings.browserNotificationsEnabled]
@@ -184,15 +203,13 @@ export function useReminders(
       typeof Notification !== 'undefined' &&
       Notification.permission === 'granted'
     ) {
-      try {
-        new Notification('Remindly Test Notification', {
-          body: 'You will receive reminders the day before and before 9:00 AM on the due date.',
-        });
-      } catch {
-        // Ignore if unsupported in current context
-      }
+      showBrowserNotification(
+        'SmartTodo Windows Notification',
+        'Notifications are active! You will receive reminders in Windows Action Center.',
+        `test_${Date.now()}`
+      );
     }
-  }, [settings.soundEnabled]);
+  }, [settings.soundEnabled, showBrowserNotification]);
 
   const activeReminders = triggered.filter((r) => !r.dismissed);
 
