@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Category,
   NotificationChannels,
@@ -1191,39 +1201,41 @@ export function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setIsSmartyOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-light-secondary/15 text-light-secondary dark:text-dark-secondary border border-light-secondary/30 font-label text-sm font-semibold hover:bg-light-secondary/25 transition-colors"
+                  className="h-9 rounded-lg border-light-secondary/35 text-light-secondary dark:text-dark-secondary hover:bg-light-secondary/10"
                 >
                   <span className="material-symbols-outlined text-[18px]">
                     smart_toy
                   </span>
                   <span>Ask Smarty</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setIsNotificationsOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/80 font-label text-sm font-semibold hover:bg-light-surface-container-low"
+                  className="h-9 rounded-lg"
                 >
                   <span className="material-symbols-outlined text-[18px]">
                     notifications
                   </span>
                   <span>Alerts ({activeReminders.length})</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => {
                     setEditingTodo(null);
                     setIsTaskModalOpen(true);
                   }}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-sm font-semibold transition-colors"
+                  className="h-9 rounded-lg px-4"
                 >
                   <span className="material-symbols-outlined text-[18px]">
                     add
                   </span>
                   <span>New task</span>
-                </button>
+                </Button>
               </div>
             </section>
 
@@ -1234,62 +1246,94 @@ export function App() {
                 className="flex flex-col lg:flex-row lg:items-center gap-2.5"
               >
                 <div className="relative flex-1 flex items-center">
-                  <span className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary absolute left-3 pointer-events-none">
+                  <span className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary absolute left-3 pointer-events-none z-10">
                     add_task
                   </span>
-                  <input
+                  <Input
                     type="text"
                     value={quickTitle}
                     onChange={(e) => setQuickTitle(e.target.value)}
                     placeholder='Prompt a task... e.g. "Client meeting Eve 6 Pm" or "Daily standup 9:30 AM"'
-                    className="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 pl-10 pr-3 py-2.5 text-sm placeholder:text-light-outline focus:border-light-primary outline-none"
+                    className="h-10 rounded-lg border-border/70 bg-muted/60 pl-10 pr-3 text-sm"
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
                     value={quickCategory}
-                    onChange={(e) => setQuickCategory(e.target.value as Category)}
-                    aria-label="Category"
-                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
+                    onValueChange={(val) => {
+                      if (val) setQuickCategory(val as Category);
+                    }}
                   >
-                    {categories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                  <select
+                    <SelectTrigger
+                      aria-label="Category"
+                      className="h-9 rounded-lg border-border/70 bg-muted/60 px-3 text-xs font-medium"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {categories.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+
+                  <Select
                     value={quickPriority}
-                    onChange={(e) => setQuickPriority(e.target.value as Priority)}
-                    aria-label="Priority"
-                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
+                    onValueChange={(val) => {
+                      if (val) setQuickPriority(val as Priority);
+                    }}
                   >
-                    <option value="medium">Medium priority</option>
-                    <option value="high">High priority</option>
-                    <option value="low">Low priority</option>
-                  </select>
-                  <select
+                    <SelectTrigger
+                      aria-label="Priority"
+                      className="h-9 rounded-lg border-border/70 bg-muted/60 px-3 text-xs font-medium"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="medium">Medium priority</SelectItem>
+                        <SelectItem value="high">High priority</SelectItem>
+                        <SelectItem value="low">Low priority</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+
+                  <Select
                     value={quickReminder}
-                    onChange={(e) =>
-                      setQuickReminder(
-                        e.target.value as
-                          | 'before_start'
-                          | 'custom_minutes'
-                          | 'none'
-                      )
-                    }
-                    aria-label="Reminder timing"
-                    className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-3 py-2 font-label text-xs font-medium"
+                    onValueChange={(val) => {
+                      if (val) {
+                        setQuickReminder(
+                          val as 'before_start' | 'custom_minutes' | 'none'
+                        );
+                      }
+                    }}
                   >
-                    <option value="before_start">10m &amp; 5m before</option>
-                    <option value="custom_minutes">
-                      10m, 5m + Custom min...
-                    </option>
-                    <option value="none">No reminder</option>
-                  </select>
+                    <SelectTrigger
+                      aria-label="Reminder timing"
+                      className="h-9 rounded-lg border-border/70 bg-muted/60 px-3 text-xs font-medium"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="before_start">
+                          10m &amp; 5m before
+                        </SelectItem>
+                        <SelectItem value="custom_minutes">
+                          10m, 5m + Custom min...
+                        </SelectItem>
+                        <SelectItem value="none">No reminder</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+
                   {quickReminder === 'custom_minutes' && (
-                    <div className="flex items-center gap-1 rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 px-2 py-1.5">
-                      <input
+                    <div className="flex items-center gap-1 rounded-lg bg-muted/60 border border-border/70 px-2 py-1.5 h-9">
+                      <Input
                         type="number"
                         min={1}
                         max={1440}
@@ -1300,19 +1344,16 @@ export function App() {
                           )
                         }
                         aria-label="Custom minutes before"
-                        className="w-12 bg-transparent text-xs font-semibold outline-none text-center"
+                        className="w-12 h-6 border-0 bg-transparent p-0 text-xs font-semibold text-center shadow-none focus-visible:ring-0"
                       />
-                      <span className="font-label text-[11px] text-light-on-surface-variant">
+                      <span className="font-label text-[11px] text-muted-foreground">
                         min before
                       </span>
                     </div>
                   )}
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-lg bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-sm font-semibold transition-colors"
-                  >
+                  <Button type="submit" className="h-9 rounded-lg px-4">
                     Add task
-                  </button>
+                  </Button>
                 </div>
               </form>
               {parsedPromptPreview && (

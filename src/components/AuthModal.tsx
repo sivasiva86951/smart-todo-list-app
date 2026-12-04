@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { AuthSession } from '../utils/storage';
 
 interface AuthModalProps {
@@ -202,12 +204,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'register' && (
             <label className="flex flex-col gap-1">
               <span className="font-label text-xs font-semibold">Name</span>
-              <input
+              <Input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Siva"
-                className="rounded-xl border border-light-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-3.5 py-2.5 text-sm outline-none focus:border-light-primary"
+                className="h-10 rounded-lg border-border/70 bg-muted/60 px-3.5 text-sm"
               />
             </label>
           )}
@@ -216,26 +218,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span className="font-label text-xs font-semibold">
               Email address
             </span>
-            <input
+            <Input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@gmail.com"
-              className="rounded-xl border border-light-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-3.5 py-2.5 text-sm outline-none focus:border-light-primary"
+              className="h-10 rounded-lg border-border/70 bg-muted/60 px-3.5 text-sm"
             />
           </label>
 
           <label className="flex flex-col gap-1">
             <span className="font-label text-xs font-semibold">Password</span>
-            <input
+            <Input
               type="password"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Min 6 characters"
-              className="rounded-xl border border-light-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container px-3.5 py-2.5 text-sm outline-none focus:border-light-primary"
+              className="h-10 rounded-lg border-border/70 bg-muted/60 px-3.5 text-sm"
             />
           </label>
 
@@ -245,17 +247,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </p>
           )}
 
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-light-primary dark:bg-dark-primary py-2.5 font-label text-sm font-semibold text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container transition-colors disabled:opacity-50"
+            className="w-full h-10 rounded-lg"
           >
             {loading
               ? 'Please wait...'
               : mode === 'login'
                 ? 'Sign in with Email'
                 : 'Create SmartTodo Account'}
-          </button>
+          </Button>
         </form>
 
         <div className="flex items-center gap-3">
@@ -266,15 +268,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <span className="flex-1 h-px bg-light-outline-variant/50" />
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
           disabled={loading}
           onClick={handleGoogleSignIn}
-          className="w-full rounded-xl border border-light-outline-variant/70 bg-light-surface-container-low dark:bg-dark-surface-container py-2.5 font-label text-sm font-semibold flex items-center justify-center gap-2 hover:bg-light-surface-container transition-colors"
+          className="w-full h-10 rounded-lg"
         >
           <span className="material-symbols-outlined text-[18px]">passkey</span>
           <span>Continue with Google</span>
-        </button>
+        </Button>
       </div>
     </div>
   );
