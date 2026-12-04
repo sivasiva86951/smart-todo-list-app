@@ -951,7 +951,7 @@ export function App() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
       {/* Mobile Top Bar */}
-      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 bg-light-surface-container-low/90 dark:bg-dark-surface-container-low/90 backdrop-blur-md border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -1047,7 +1047,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.id)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-colors ${
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors duration-150 ${
                     active
                       ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary font-semibold'
                       : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
@@ -1182,12 +1182,12 @@ export function App() {
             {/* Greeting & CTA */}
             <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="flex flex-col gap-1">
+                <h1 className="font-headline text-2xl md:text-3xl font-bold tracking-tight">
+                  Welcome back{session ? `, ${session.name.split(' ')[0]}` : ''}
+                </h1>
                 <p className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {nowFormatted}
                 </p>
-                <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight">
-                  Welcome back{session ? `, ${session.name.split(' ')[0]}` : ''}
-                </h1>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1228,7 +1228,7 @@ export function App() {
             </section>
 
             {/* Quick Add Task Bar */}
-            <section className="rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 p-4 focus-within:border-light-primary/60 dark:focus-within:border-dark-primary/60 transition-colors">
+            <section className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/70 dark:border-dark-outline-variant/70 p-4 focus-within:border-light-primary/60 dark:focus-within:border-dark-primary/60 transition-colors duration-150">
               <form
                 onSubmit={handleQuickAdd}
                 className="flex flex-col lg:flex-row lg:items-center gap-2.5"
@@ -1342,28 +1342,30 @@ export function App() {
             </section>
 
             {/* KPI Summary Strip */}
-            <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+            {/* Unified Operate Metric Strip */}
+            <section
+              aria-label="Task summary"
+              className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-light-outline-variant/50 dark:divide-dark-outline-variant/50 overflow-hidden"
+            >
               <button
                 type="button"
                 onClick={() => navigateTo('tasks')}
-                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-primary/50"
+                className="text-left px-5 py-4 flex flex-col gap-1.5 hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container/60 transition-colors duration-150"
               >
-                <header className="flex items-center justify-between w-full">
-                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                <div className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     Today&apos;s tasks
                   </span>
-                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary">
-                    <span className="material-symbols-outlined text-[18px]">
-                      today
-                    </span>
+                  <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary">
+                    today
                   </span>
-                </header>
+                </div>
                 <div className="flex items-baseline justify-between gap-2 w-full">
-                  <p className="font-headline text-3xl font-semibold tabular-nums">
+                  <p className="font-headline text-2xl font-semibold tabular-nums">
                     {kpis.todayTotal}
                   </p>
-                  <span className="font-label text-[11px] text-light-on-surface-variant tabular-nums">
-                    {kpis.todayRemaining} remaining
+                  <span className="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                    {kpis.todayRemaining} left
                   </span>
                 </div>
               </button>
@@ -1371,24 +1373,22 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigateTo('tasks')}
-                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-secondary/50"
+                className="text-left px-5 py-4 flex flex-col gap-1.5 hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container/60 transition-colors duration-150"
               >
-                <header className="flex items-center justify-between w-full">
-                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
-                    Pending tasks
+                <div className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Pending queue
                   </span>
-                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-secondary/10 dark:bg-dark-secondary/15 text-light-secondary dark:text-dark-secondary">
-                    <span className="material-symbols-outlined text-[18px]">
-                      pending_actions
-                    </span>
+                  <span className="material-symbols-outlined text-[16px] text-light-secondary dark:text-dark-secondary">
+                    pending_actions
                   </span>
-                </header>
+                </div>
                 <div className="flex items-baseline justify-between gap-2 w-full">
-                  <p className="font-headline text-3xl font-semibold tabular-nums">
+                  <p className="font-headline text-2xl font-semibold tabular-nums">
                     {kpis.pendingCount}
                   </p>
-                  <span className="font-label text-[11px] text-light-on-surface-variant">
-                    Active queue
+                  <span className="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Active
                   </span>
                 </div>
               </button>
@@ -1396,20 +1396,18 @@ export function App() {
               <button
                 type="button"
                 onClick={() => navigateTo('analytics')}
-                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-tertiary/50"
+                className="text-left px-5 py-4 flex flex-col gap-1.5 hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container/60 transition-colors duration-150"
               >
-                <header className="flex items-center justify-between w-full">
-                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                <div className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     Completed
                   </span>
-                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-tertiary/10 dark:bg-dark-tertiary/15 text-light-tertiary dark:text-dark-tertiary">
-                    <span className="material-symbols-outlined text-[18px]">
-                      verified
-                    </span>
+                  <span className="material-symbols-outlined text-[16px] text-light-tertiary dark:text-dark-tertiary">
+                    verified
                   </span>
-                </header>
+                </div>
                 <div className="flex items-baseline justify-between gap-2 w-full">
-                  <p className="font-headline text-3xl font-semibold tabular-nums">
+                  <p className="font-headline text-2xl font-semibold tabular-nums">
                     {kpis.completedCount}
                   </p>
                   <span className="font-label text-[11px] text-light-tertiary dark:text-dark-tertiary tabular-nums">
@@ -1421,20 +1419,18 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setDashFilter('overdue')}
-                className="modern-card text-left rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-3 hover:border-light-error/50"
+                className="text-left px-5 py-4 flex flex-col gap-1.5 hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container/60 transition-colors duration-150"
               >
-                <header className="flex items-center justify-between w-full">
-                  <span className="font-label text-xs font-medium text-light-on-surface-variant">
+                <div className="flex items-center justify-between w-full">
+                  <span className="font-label text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     Overdue
                   </span>
-                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-light-error/10 dark:bg-dark-error/15 text-light-error dark:text-dark-error">
-                    <span className="material-symbols-outlined text-[18px]">
-                      schedule
-                    </span>
+                  <span className="material-symbols-outlined text-[16px] text-light-error dark:text-dark-error">
+                    schedule
                   </span>
-                </header>
+                </div>
                 <div className="flex items-baseline justify-between gap-2 w-full">
-                  <p className="font-headline text-3xl font-semibold text-light-error dark:text-dark-error tabular-nums">
+                  <p className="font-headline text-2xl font-semibold text-light-error dark:text-dark-error tabular-nums">
                     {kpis.overdueCount}
                   </p>
                   <span className="font-label text-[11px] text-light-error dark:text-dark-error">

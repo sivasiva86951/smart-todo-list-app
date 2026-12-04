@@ -56,11 +56,45 @@
   --color-dark-inverse-surface: #E4E2DD;
   --color-dark-inverse-on-surface: #30312E;
 
-  --font-display: "Space Grotesk", sans-serif;
-  --font-headline: "Space Grotesk", sans-serif;
+  --font-display: "Geist", "Space Grotesk", sans-serif;
+  --font-headline: "Space Grotesk", "Geist", sans-serif;
   --font-title: "Geist", sans-serif;
   --font-body: "Geist", sans-serif;
   --font-label: "Geist", sans-serif;
+}
+
+/* Impeccable browser surfaces: caret, focus rings, scrollbars, underline offset */
+@layer base {
+  html,
+  body {
+    caret-color: var(--color-light-primary);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-light-outline-variant) transparent;
+  }
+
+  .dark html,
+  .dark body,
+  html.dark body {
+    caret-color: var(--color-dark-primary);
+    scrollbar-color: var(--color-dark-outline-variant) transparent;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    text-underline-offset: 0.2em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-light-primary);
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline-color: var(--color-dark-primary);
+  }
 }
 
 .material-symbols-outlined {
