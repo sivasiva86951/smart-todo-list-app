@@ -18,7 +18,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       tag: payload.tag,
-      icon: '/manifest.json',
+      requireInteraction: true,
       data: { url: payload.url || '/' },
     })
   );

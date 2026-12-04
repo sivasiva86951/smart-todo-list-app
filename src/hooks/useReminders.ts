@@ -37,28 +37,26 @@ export function useReminders(
     (title: string, body: string, tag?: string) => {
       if (
         typeof Notification === 'undefined' ||
-        Notification.permission !== 'granted' ||
-        !settings.browserNotificationsEnabled
+        Notification.permission !== 'granted'
       ) {
         return;
       }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker
-          .getRegistration('/sw.js')
+          .getRegistration('/')
           .then((reg) => {
-            if (reg) {
+            if (reg && 'showNotification' in reg) {
               return reg.showNotification(title, {
                 body,
                 tag,
-                icon: '/manifest.json',
                 requireInteraction: true,
               });
             }
-            new Notification(title, { body, tag });
+            new Notification(title, { body, tag, requireInteraction: true });
           })
           .catch(() => {
             try {
-              new Notification(title, { body, tag });
+              new Notification(title, { body, tag, requireInteraction: true });
             } catch {
               // Ignore
             }
@@ -66,12 +64,12 @@ export function useReminders(
         return;
       }
       try {
-        new Notification(title, { body, tag });
+        new Notification(title, { body, tag, requireInteraction: true });
       } catch {
         // Ignore
       }
     },
-    [settings.browserNotificationsEnabled]
+    []
   );
 
   const checkReminders = useCallback(() => {
@@ -117,10 +115,17 @@ export function useReminders(
       }
 
       const first = newlyTriggered[0];
-      const kindLabel =
-        first.kind === 'previous_day'
-          ? 'Upcoming Tomorrow'
-          : 'Morning Reminder (Before 9 AM)';
+      const kindLabelMap: Record<string, string> = {
+        previous_day: 'Upcoming Tomorrow',
+        same_day_morning: 'Morning Reminder',
+        one_hour_before: '1 Hour Before',
+        half_hour_before: '30 Min Before',
+        ten_min_before: '10 Min Before',
+        five_min_before: '5 Min Before',
+        custom_minutes: 'Custom Reminder',
+        exact_custom: 'Scheduled Reminder',
+      };
+      const kindLabel = kindLabelMap[first.kind] || 'Task Reminder';
       const timeNote = first.dueTime ? ` at ${formatTime12h(first.dueTime)}` : '';
       showBrowserNotification(
         `${kindLabel}: ${first.title}`,
